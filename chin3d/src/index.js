@@ -195,18 +195,40 @@ class Controller {
     }
     const B = c.B;
     let pos, look;
+    // 演出カット:①投げる →(頂点の手前で)②卓の高さから見上げる →(頂点を過ぎたら)③上から見下ろす:落ちる・器に当たる・はねる・転がる → ④止まったら目を読む視点へ
+    if (!c.shots) {
+      const f = sim.frames; let best = -1, ta = 0;
+      for (let st = 0; st < sim.n; st++) { const y = (f[st * 21 + 1] + f[st * 21 + 8] + f[st * 21 + 15]) / 3; if (y > best) { best = y; ta = st * DT; } }
+      const land = sim.events.find(e => e.kind === 'bowl' && e.t > ta);
+      const side = (c.key.length + Math.round(best * 10)) % 2 ? 1 : -1;
+      c.shots = { t1: Math.max(0.18, ta - 0.24), t2: ta + 0.22, tl: land ? land.t : ta + 0.5, imp: land ? land.imp : 0, peak: best, side };
+    }
+    const sh = c.shots, cine = motion === 'full' && sh.peak > 4.5;
     if (this.camSnap || !c.play) { pos = B.pos; look = B.look; this.camSnap = false; }
-    else {
+    else if (cine && t >= sh.t1 && t < sh.t2) {
+      // ② 見上げる:卓すれすれの低い位置から、宙を舞うサイコロを追う
+      const m = this.dice.reduce((a, d) => a.add(d.position), new Vector3()).multiplyScalar(1 / 3);
+      pos = this.tmpV.set(sh.side * 4.4, BOWL.footY + 0.85, 7.0); look = m;
+    } else {
       const k = t < settleT ? 0 : easeInOut(Math.min(1, (t - settleT) / (motion === 'lite' ? 0.35 : 0.6)));
       const cx = (this.dice[0].position.x + this.dice[1].position.x + this.dice[2].position.x) / 3, cz = (this.dice[0].position.z + this.dice[1].position.z + this.dice[2].position.z) / 3;
-      const follow = motion === 'lite' ? 0 : 0.18 * (1 - k);
-      pos = this.tmpV.copy(v.A.pos).lerp(B.pos, k); pos.x += cx * follow; pos.z += cz * follow * 0.5;
-      look = v.A.look.clone().lerp(B.look, k); look.x += cx * follow; look.z += cz * follow * 0.6;
-      // 高く放り上げた時は、視線を上げてサイコロを画面から外さない
-      const top = Math.max(this.dice[0].position.y, this.dice[1].position.y, this.dice[2].position.y), lift = Math.max(0, top - 2.6) * (1 - k);
-      look.y += lift * 0.55; pos.y += lift * 0.35; pos.z += lift * 0.25;
+      let aPos = v.A.pos, aLook = v.A.look, follow = motion === 'lite' ? 0 : 0.18 * (1 - k), useLift = true;
+      if (cine && t >= sh.t2) {
+        // ③ 上から:落ちてくるサイコロを器ごと見下ろし、転がる間にゆっくり寄る
+        const u = easeInOut(Math.min(1, (t - sh.t2) / Math.max(0.3, settleT - sh.t2)));
+        aPos = new Vector3(-sh.side * 1.6, 15.8, 6.6).lerp(new Vector3(-sh.side * 0.9, 13.2, 5.6), u); aLook = new Vector3(0, 0.3, 0.35);
+        follow = 0.1 * (1 - k); useLift = false;
+      }
+      pos = this.tmpV.copy(aPos).lerp(B.pos, k); pos.x += cx * follow; pos.z += cz * follow * 0.5;
+      look = aLook.clone().lerp(B.look, k); look.x += cx * follow; look.z += cz * follow * 0.6;
+      if (useLift) { // 高く放り上げた時は、視線を上げてサイコロを画面から外さない
+        const top = Math.max(this.dice[0].position.y, this.dice[1].position.y, this.dice[2].position.y), lift = Math.max(0, top - 2.6) * (1 - k);
+        look.y += lift * 0.55; pos.y += lift * 0.35; pos.z += lift * 0.25;
+      }
+      // 器に当たった瞬間の小さな揺れ
+      if (cine && t >= sh.tl && t < sh.tl + 0.2) { const a = Math.min(0.16, sh.imp * 0.012) * (1 - (t - sh.tl) / 0.2); pos.x += Math.sin(t * 90) * a; pos.y += Math.cos(t * 77) * a * 0.6; }
     }
-    if (c.play && c.from && t < 0.3) { const e = easeInOut(t / 0.3); pos = c.from.pos.clone().lerp(pos, e); look = c.from.look.clone().lerp(look, e); }
+    if (c.play && c.from && t < 0.3 && !(cine && t >= sh.t1)) { const e = easeInOut(t / 0.3); pos = c.from.pos.clone().lerp(pos, e); look = c.from.look.clone().lerp(look, e); }
     this.cam.position.copy(pos); this.cam.lookAt(look); this.lastLook = (this.lastLook || new Vector3()).copy(look);
     this.r.render(this.scene, this.cam);
     // FPS 計測(テスト・報告用)
