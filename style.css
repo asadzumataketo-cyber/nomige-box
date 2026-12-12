@@ -363,3 +363,6 @@ button.iicard.on::before{content:'✓ ';color:var(--red)}
 .itow.none{font-size:14px;color:#7F6247}
 .ord li span{min-width:0}
 .card button.on,.card button.g.on{background:linear-gradient(180deg,#F2C66A,var(--gold));color:var(--cocoa);border-color:var(--gold-deep);box-shadow:0 3px 0 var(--gold-deep);font-weight:700}
+
+/* 4種類神経衰弱 */
+.mem-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}.mem-grid .mem-tile{min-width:0;min-height:64px;aspect-ratio:3/4;padding:0;font-size:clamp(24px,8vw,42px);font-weight:900;border:2px solid #E2AD48;border-radius:12px;box-shadow:0 3px 0 #6b431e;line-height:1}.mem-grid .mem-tile.back{background:repeating-linear-gradient(135deg,#7e1a2a 0,#7e1a2a 9px,#a52d3d 9px,#a52d3d 18px);color:#ffe6a8}.mem-grid .mem-tile.face{background:#fff3d4;color:#40101a;opacity:1}.mem-grid .mem-tile.matched{background:#174839;color:#a9e0bd;border-color:#659e7d;opacity:.7}.mem-grid .mem-tile:disabled{cursor:default}.mem-msg{min-height:1.6em;font-weight:700}
