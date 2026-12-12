@@ -32,6 +32,9 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=n=>Math.floor(Math.random()*n);
 const pick=a=>a[rnd(a.length)];
+// お題は山札方式。同一セッション中は一巡するまで重複させず、次の周の最初も直前と重複させない。
+const topicDecks=new WeakMap();
+const pickTopic=a=>{let d=topicDecks.get(a);if(!d||!d.left.length){const last=d?.last;const left=shuffle(a);if(left.length>1&&left[left.length-1]===last){[left[0],left[left.length-1]]=[left[left.length-1],left[0]]}d={left,last};topicDecks.set(a,d)}d.last=d.left.pop();return d.last};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const range=n=>[...Array(n).keys()];
 const uniq=a=>[...new Set(a)];
@@ -381,7 +384,7 @@ const hub=pid=>{const on=H.players.filter(p=>p.on).length;
  const invite=H.offline?'':`<div class="card invite"><div class="inv-top"><div><p class="muted">この合言葉で入ってもらう</p><p class="code">${esc(code)}</p><p class="muted">QRを読むか、招待を送ってね</p></div><div class="qr">${qrSvg(url)}</div></div><div class="row"><button class="g" data-l="share" data-url="${esc(url)}">招待を送る</button><button class="g" data-copy="${esc(url)}">URLをコピー</button></div><button class="g ${H.locked?'on':''}" data-a="lock">${H.locked?'締め切り中(タップで解除)':'部屋を締め切る'}</button></div>`;
  const local=`<div class="card"><b>このスマホで遊ぶ人を追加</b><p class="muted">スマホを持っていない人。順番が来たら画面の指示でスマホを渡します</p><input type="text" data-f="lname" data-k="local" maxlength="10" placeholder="名前" aria-label="追加する人の名前"><p class="muted">その人の年齢を聞いて、当てはまるボタンで追加。20歳未満と未確認の人は飲みません(セーフ)</p><div class="row wrap3"><button class="g" data-a="addLocal" data-v="1" ${H.players.length>=10?'disabled':''}>20歳以上</button><button class="g" data-a="addLocal" data-v="m" ${H.players.length>=10?'disabled':''}>20歳未満</button><button class="g" data-a="addLocal" data-v="0" ${H.players.length>=10?'disabled':''}>未確認</button></div></div>`;
  const rules=`<div class="card"><b>誰が飲む？</b><div class="row wrap3">${SCOPES.map(([k,l])=>`<button class="g ${H.scope===k?'on':''}" data-a="scope" data-v="${k}">${l}</button>`).join('')}</div>
- <b>飲む量</b><div class="row"><button class="g ${H.sips===1?'on':''}" data-a="sips" data-v="1">1口</button><button class="g ${H.sips===2?'on':''}" data-a="sips" data-v="2">2口</button></div><p class="muted">20歳未満・年齢未確認の人は飲まずにセーフ。一気はなし</p></div>`;
+ <b>飲む量</b><div class="row"><button class="g ${H.sips===1?'on':''}" data-a="sips" data-v="1">1口</button><button class="g ${H.sips===2?'on':''}" data-a="sips" data-v="2">2口</button></div><p class="muted">飲酒は任意。ソフトドリンク・パスで参加OK。20歳未満・年齢未確認の人は飲酒不可。一気はなし</p></div>`;
  return `${nx('act','ゲームを選んでタップ')}${invite}<h2 class="marquee">ゲームを選ぶ</h2><div class="menu">${GAMES.map(g=>`<button class="game" data-a="game" data-v="${g.id}" ${on<g.min?'disabled':''} aria-label="${g.name}:${g.d}(${g.min}人から)"><img src="img/games/${g.id}.png" alt="" loading="lazy"><b class="gname">${g.name}</b><small>${g.c}</small><em>${g.min}人〜</em></button>`).join('')}</div>
  ${rules}${scores(pid)}${local}<button class="ng" data-a="settle">成績を見る</button>`};
 
@@ -443,7 +446,7 @@ A.lock=()=>{H.locked=!H.locked};
 A.kick=(p,v)=>{if(v===H.host||H.g)return;const i=H.players.findIndex(x=>x.id===v);if(i<0)return;H.players.splice(i,1);H.local=H.local.filter(x=>x!==v);const c=conns.get(v);if(c){try{c.send({t:'kicked'})}catch(e){}setTimeout(()=>{try{c.close()}catch(e){}},300)}conns.delete(v);if(!v.startsWith('L'))(H.banned=H.banned||[]).push(v);if(H.seat===v)H.seat=H.host};
 
 /* --- サンレンタン(全員同時に回答) --- */
-I.san=ps=>{const t=pick(SAN);H.g={type:'san',ps,host:ps[H.turn++%ps.length],q:t.q,o:t.o,sel:{},done:{},phase:'pick'}};
+I.san=ps=>{const t=pickTopic(SAN);H.g={type:'san',ps,host:ps[H.turn++%ps.length],q:t.q,o:t.o,sel:{},done:{},phase:'pick'}};
 P.san=pid=>{const g=H.g,st=status(pid,g.ps,id=>!!g.done[id]);
  const title=pid===g.host?'あなたが出題者:自分の1〜3位':`${nm(g.host)}の1〜3位を予想`;
  if(g.done[pid])return `<h2>${title}</h2><p class="q">${esc(g.q)}</p><p>回答済み。みんなを待っています</p><button class="g" data-a="undo">やっぱり選び直す</button>${st}`;
@@ -467,7 +470,7 @@ const sanEnd=()=>{const g=H.g,ans=g.done[g.host],gs=g.ps.filter(id=>id!==g.host&
  finish('答え合わせ',`<p class="q">${esc(g.q)}</p><p class="answer"><b>${nm(g.host)}の答え</b><br>${sh(ans)}</p>${Ls.map(([id,s,l])=>`<p>${nm(id)}:<b>${l}(${s}点)</b><br><span class="muted">${sh(g.done[id])}</span></p>`).join('')}${flop?`<p class="muted">全員2点未満。${nm(g.host)}も負け</p>`:''}${Ls.some(x=>x[1]===6)?`<p class="muted">サンレンタンが出たので${nm(g.host)}も勝ち</p>`:''}`,{win,lose})};
 
 /* --- ito(自分の数字は自分のスマホにだけ表示) --- */
-I.ito=ps=>{const nums={};shuffle(range(100).map(x=>x+1)).slice(0,ps.length).forEach((n,i)=>nums[ps[i]]=n);H.g={type:'ito',ps,th:pick(ITO),nums,order:shuffle(ps),phase:'play'}};
+I.ito=ps=>{const nums={};shuffle(range(100).map(x=>x+1)).slice(0,ps.length).forEach((n,i)=>nums[ps[i]]=n);H.g={type:'ito',ps,th:pickTopic(ITO),nums,order:shuffle(ps),phase:'play'}};
 P.ito=pid=>{const g=H.g,k=g.order.indexOf(pid),others=H.local.length&&onDevice(pid)?`<p class="muted">この端末の人の数字は、上の名前ボタンでスマホを渡して確認</p>`:'';
  return `<div class="card center itoth"><p class="muted">お題</p><p class="q">${esc(g.th.t)}</p><p class="scale"><span>1 ${esc(g.th.lo)}</span><span>100 ${esc(g.th.hi)}</span></p></div>${peek(`<p class="muted">${nm(pid)}の数字(人に見せない)</p><p class="huge">${g.nums[pid]}</p>`)}${others}
  <div class="card itoword"><b>自分の例え(数字は書かない)</b><div class="inrow"><input type="text" data-f="word" data-k="${g.id}-w-${esc(pid)}" maxlength="20" placeholder="例:${g.th.t.includes('動物')?'ライオン':'ゾウ'}" value="${esc((g.words||{})[pid]||'')}" aria-label="自分の例え"><button class="g" data-a="itoWord">${(g.words||{})[pid]?'変える':'出す'}</button></div><p class="muted">みんなの画面の並び順に表示される。名前を上下にドラッグ(または↑↓)して小さい順に並ぼう</p></div>
@@ -484,7 +487,7 @@ I.ins=ps=>{H.g={type:'ins',ps,ready:{},votes:{},phase:'setup',qt:H.insT||3,mset:
 // 準備:質問時間(分)とマスター(おまかせ/指名)。決めたら役職を配る
 A.insTime=(p,v)=>{const g=G('ins',p,'setup');const n=+v;if(!g||![2,3,4,5].includes(n))return;g.qt=H.insT=n};
 A.insMaster=(p,v)=>{const g=G('ins',p,'setup');if(!g||(v!=='rand'&&!g.ps.includes(v)))return;g.mset=H.insM=v};
-A.insGo=p=>{const g=G('ins',p,'setup');if(!g)return;g.m=g.mset==='rand'?pick(g.ps):g.mset;g.ins=pick(g.ps.filter(x=>x!==g.m));g.w=pick(WORDS);g.phase='role'};
+A.insGo=p=>{const g=G('ins',p,'setup');if(!g)return;g.m=g.mset==='rand'?pick(g.ps):g.mset;g.ins=pick(g.ps.filter(x=>x!==g.m));g.w=pickTopic(WORDS);g.phase='role'};
 const roleCard=(g,pid)=>pid===g.m?`<p class="big">マスター</p><p>お題 <b class="big">${esc(g.w)}</b></p><p>質問に「はい・いいえ・わからない」だけで答える</p>`
  :pid===g.ins?`<p class="big pen">インサイダー</p><p>お題 <b class="big">${esc(g.w)}</b></p><p>庶民のふりをして正解に誘導。最後にバレたら負け</p>`
  :`<p class="big">庶民</p><p>マスターに質問して、${g.qt||3}分以内にお題を当てよう。答えを知るインサイダーが紛れてる</p>`;
@@ -512,7 +515,7 @@ const insTally=()=>{const g=H.g,cnt={};Object.values(g.votes).forEach(v=>cnt[v]=
   hit?{win:others,lose:[g.ins]}:{win:[g.ins],lose:others,worst:top.filter(x=>x!==g.ins).length?top.filter(x=>x!==g.ins):others})};
 
 /* --- ウェーブレングス(正解位置はヒント役にだけ) --- */
-I.wave=ps=>{H.g={type:'wave',ps,psy:ps[H.turn++%ps.length],pair:pick(WAVE),t:5+rnd(91),clue:'',gs:{},phase:'clue'}};
+I.wave=ps=>{H.g={type:'wave',ps,psy:ps[H.turn++%ps.length],pair:pickTopic(WAVE),t:5+rnd(91),clue:'',gs:{},phase:'clue'}};
 P.wave=pid=>{const g=H.g,gu=g.ps.filter(id=>id!==g.psy),st=status(pid,gu,id=>g.gs[id]!=null,'予想状況');
  if(pid===g.psy){if(g.phase==='clue')return `<h2>${nm(pid)}がヒント役</h2>${meter(g.pair,[{v:g.t,c:'t'}],g.t)}<p>白い線の位置を表すヒントを1つ入れて送ろう(物・人・言葉など)</p><input type="text" data-f="clue" data-k="${g.id}" maxlength="20" placeholder="ヒント" aria-label="ヒント" enterkeyhint="send"><button data-a="wClue">ヒントを送る</button>`;
   return `<h2>ヒント「${esc(g.clue)}」</h2>${meter(g.pair,[{v:g.t,c:'t'}],g.t)}${st}`}
@@ -604,7 +607,7 @@ P.ii=pid=>{const g=H.g,s=iiSide(g,pid);
  return `${ev}${both}<h2>飲むべきなのはどっち？</h2><div class="row">${[0,1].map(i=>`<button class="ng" data-a="iiVote" data-v="${i}" data-confirm="${iiName(g,i)}に投票しますか？(変更できません)">${iiName(g,i)}</button>`).join('')}</div>${status(pid,g.voters,id=>g.votes[id]!=null,'投票状況','投票済み','まだ')}`};
 A.iiFmt=(p,v)=>{const g=G('ii',p,'setup');if(!g||!['1v1','2v2'].includes(v)||(v==='2v2'&&g.ps.length<5))return;g.fmt=v;iiDeal(g)};
 A.iiShuf=p=>{const g=G('ii',p,'setup');if(g)iiDeal(g)};
-A.iiGo=p=>{const g=G('ii',p,'setup');if(!g||g.voters.length<1)return;const it=shuffle(II_IT);g.ev=pick(II_EV);g.hands=[it.slice(0,3),it.slice(3,6)];g.phase='prep'};
+A.iiGo=p=>{const g=G('ii',p,'setup');if(!g||g.voters.length<1)return;const it=shuffle(II_IT);g.ev=pickTopic(II_EV);g.hands=[it.slice(0,3),it.slice(3,6)];g.phase='prep'};
 A.iiUse=(pid,v)=>{const g=G('ii',pid,'prep'),s=g?iiSide(g,pid):-1;if(s<0||g.ready[s])return;const i=+v;if(!(i>=0&&i<3))return;const u=g.used[s],k=u.indexOf(i);if(k>=0)u.splice(k,1);else u.push(i)};
 A.iiReady=pid=>{const g=G('ii',pid,'prep'),s=g?iiSide(g,pid):-1;if(s<0||g.ready[s]||!g.used[s].length)return;g.ready[s]=1;if(g.ready[0]&&g.ready[1]){g.phase='talk';g.n=0}};
 A.iiDone=pid=>{const g=G('ii',pid,'talk');if(!g||iiSide(g,pid)!==g.n)return;if(g.n===0)g.n=1;else g.phase='vote'};
