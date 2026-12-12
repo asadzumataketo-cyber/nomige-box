@@ -589,7 +589,7 @@ const hand=d=>{const[a,b,c]=[...d].sort((x,y)=>x-y);
  if(a===b)return{r:c,n:`${c}の目`};if(b===c)return{r:a,n:`${a}の目`};
  return{r:0,n:'目なし'}};
 I.chin=ps=>{H.g={type:'chin',ps,d:{},rolls:{},tries:{},hs:{},rolling:{},phase:'roll'}};
-const CHIN_MS=2100;
+const CHIN_MS=2700;
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const chinDie=(v,i,rolling=false)=>`<div class="chin-die d${i} ${rolling?'tumbling':''}" style="--i:${i}" aria-label="${rolling?'転がるサイコロ':v+'の目'}"><div class="chin-face">${range(9).map(p=>`<i class="${PIPS[v].includes(p)?'pip':''}"></i>`).join('')}</div></div>`;
 const chinRollDice=()=>[4,5,2].map((v,i)=>chinDie(v,i,true)).join('');

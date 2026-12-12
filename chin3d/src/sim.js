@@ -11,8 +11,8 @@ export const HZ = 60, DT = 1 / HZ;
 export const HALF = 0.5;               // サイコロの半辺(1辺=1)
 export const ROUND = 0.09;             // 角の丸み
 export const GRAVITY = -36;
-export const MAX_T = 1.75;             // これより長く転がる軌跡は使わない(秒)
-export const MIN_T = 0.85;
+export const MAX_T = 2.3;              // これより長く転がる軌跡は使わない(秒)
+export const MIN_T = 1.35;
 export const HOLD = 0.25;              // 止まってから記録しておく時間
 
 // 器の形(半径 r, 高さ y)。描画とも共有する。内側の床は平ら、壁はなだらかに立ち上がる
@@ -105,12 +105,13 @@ const trial = (R, seed, flick) => {
     const [fx, fy] = flick, power = 0.85 + Math.min(1, Math.abs(fy) + Math.abs(fx) * 0.5) * 0.35;
     const side = (rand() - 0.5) * 1.6 + fx * 1.2;
     for (let i = 0; i < 3; i++) {
-      const x = side + (i - 1) * 0.95 + (rand() - 0.5) * 0.3, y = 3.1 + i * 0.35 + rand() * 0.4, z = 3.55 + (rand() - 0.5) * 0.5;
+      // 手前の縁の上から、高く放り上げて器へ落とす
+      const x = side * 0.7 + (i - 1) * 1.35 + (rand() - 0.5) * 0.2, y = 3.2 + i * 0.75 + rand() * 0.15, z = 3.9 + (rand() - 0.5) * 0.4;
       const q = qnorm([rand() - 0.5, rand() - 0.5, rand() - 0.5, rand() - 0.5]);
       const bd = R.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] })
-        .setLinvel((-x * 0.55 + fx * 1.4 + (rand() - 0.5) * 1.2) * power, (0.4 + rand() * 1.2), (-5.4 - rand() * 1.8) * power)
+        .setLinvel((-x * 0.45 + fx * 1.1 + (rand() - 0.5) * 0.9), (13.2 + rand() * 1.6) * (0.92 + power * 0.1), (-3.6 - rand() * 1.0) * power)
         .setAngvel({ x: (rand() - 0.5) * 26, y: (rand() - 0.5) * 18, z: (rand() - 0.5) * 26 })
-        .setLinearDamping(0.12).setAngularDamping(0.55).setCcdEnabled(true).setCanSleep(true);
+        .setLinearDamping(0.14).setAngularDamping(0.75).setCcdEnabled(true).setCanSleep(true);
       const b = world.createRigidBody(bd);
       const c = world.createCollider(R.ColliderDesc.roundCuboid(HALF - ROUND, HALF - ROUND, HALF - ROUND, ROUND).setDensity(1).setFriction(0.5).setRestitution(0.32), b);
       bodies.push(b); cols.push(c);
@@ -130,7 +131,7 @@ const trial = (R, seed, flick) => {
         // 速度の急な変化 = 何かにぶつかった(重力分は除く)
         const dv = Math.hypot(v.x - prevV[i].x, v.y - prevV[i].y - GRAVITY * DT, v.z - prevV[i].z), dw = Math.hypot(w.x - prevW[i].x, w.y - prevW[i].y, w.z - prevW[i].z) * HALF;
         const imp = dv + dw * 0.35;
-        if (imp > 1.1) {
+        if (imp > 1.1 && s > 2) {
           let other = 'bowl';
           world.contactPairsWith(cols[i], c2 => { if (colIdx.has(c2.handle)) other = 'die:' + colIdx.get(c2.handle); });
           events.push({ s, die: i, other, imp, x: t.x, y: t.y });

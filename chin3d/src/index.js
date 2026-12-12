@@ -202,6 +202,9 @@ class Controller {
       const follow = motion === 'lite' ? 0 : 0.18 * (1 - k);
       pos = this.tmpV.copy(v.A.pos).lerp(B.pos, k); pos.x += cx * follow; pos.z += cz * follow * 0.5;
       look = v.A.look.clone().lerp(B.look, k); look.x += cx * follow; look.z += cz * follow * 0.6;
+      // 高く放り上げた時は、視線を上げてサイコロを画面から外さない
+      const top = Math.max(this.dice[0].position.y, this.dice[1].position.y, this.dice[2].position.y), lift = Math.max(0, top - 2.6) * (1 - k);
+      look.y += lift * 0.55; pos.y += lift * 0.35; pos.z += lift * 0.25;
     }
     if (c.play && c.from && t < 0.3) { const e = easeInOut(t / 0.3); pos = c.from.pos.clone().lerp(pos, e); look = c.from.look.clone().lerp(look, e); }
     this.cam.position.copy(pos); this.cam.lookAt(look); this.lastLook = (this.lastLook || new Vector3()).copy(look);
