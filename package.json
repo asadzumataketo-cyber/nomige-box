@@ -1,0 +1,14 @@
+{
+  "name": "nomige-box",
+  "private": true,
+  "description": "のみゲーBOX。サイトそのものは静的ファイル。チンチロ3Dだけビルドが必要(npm run build)",
+  "scripts": {
+    "build": "node tools/build-chin3d.mjs",
+    "test": "node tests/run-all.mjs"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "esbuild": "0.25.12",
+    "three": "0.187.0"
+  }
+}
