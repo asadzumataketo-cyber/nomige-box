@@ -4,7 +4,7 @@
 // 1台モードでは、ホスト端末に「ローカル席」を作り、スマホを渡しながら遊ぶ。
 // 勝ち負け:各ゲームは「勝った人・負けた人・一番負けた人」を出し、ホストが決めた範囲の人が飲む(罰を受ける)。
 {
-const {SAN,ITO,WORDS,WAVE,SOFT,II_EV,II_IT}=window.NOMIGE_DATA;
+const {SAN,ITO,WORDS,WAVE,SOFT}=window.NOMIGE_DATA;
 const PROTO=5;
 const WEB_URL='https://asadzumataketo-cyber.github.io/nomige-box/';
 const GAMES=[
@@ -20,8 +20,6 @@ const GAMES=[
   rules:['全員が同じカードを見て、次のカードが上か下かを選ぶ','外したら脱落。同じ数字ならセーフ','残っている全員が外したら、その回はやり直し','最後の1人が勝ち。最初に脱落した人が一番負け','1人で遊ぶときは5連続で当てたら勝ち']},
  {id:'chin',c:'サイコロ三つで勝負',name:'チンチロ',min:2,d:'全員同時にサイコロ。強い役が勝ち',
   rules:['各自サイコロ3つを、役が出るまで最大3回振る(1タップで自動)','強さ:ピンゾロ(1・1・1)>ゾロ目>シゴロ(4・5・6)>目(2つそろって残りの数)>目なし>ヒフミ(1・2・3)','一番強い人が勝ち、一番弱い人が負け']},
- {id:'ii',c:'道具で言い逃れろ',name:'言い訳バトル',min:3,d:'カオスな状況を、配られた道具で切り抜ける。1対1か2対2、残りは投票者',
-  rules:['1対1(3人から)か2対2(5人から)で対戦。残りの人は全員が投票者(必ず1人以上)','全員に同じカオスな状況が出る。対戦する側にだけ道具が3つこっそり配られる','使う道具を選んで「準備OK」。両方そろったら、順番に道具を見せながら切り抜け方を話す','投票者は「飲むべきなのはどっち？」に投票','票が多かった側が飲む。同数なら両方飲む']},
  {id:'rr',c:'引き金を引け',name:'ロシアンルーレット',min:1,d:'6発中1発が当たり。順番に引き金を引く',
   rules:['6発のうち1発だけが当たり。順番に引き金を引いていく','当たった人が負け。それ以外の全員が勝ち']}
 ];
@@ -173,6 +171,8 @@ const startHost=(c,resume,offline)=>{cleanup();mode='host';code=offline?null:c;
  if(!H)H={host:me.pid,players:[],local:[],seat:me.pid,hand:null,offline:!!offline,mode:'soft',scope:'lose',sips:1,turn:0,g:null,view:'hub',authV:5};
  H.local=H.local||[];H.offline=!!offline;H.scope=H.scope||'lose';H.sips=H.sips||1;
  if(H.authV!==5){if(H.g){H.g=null;H.view='hub'}H.players.forEach(p=>{if(p.id!==H.host&&!H.local.includes(p.id)&&!p.tok){let n;do{n='old-'+rid()}while(H.players.some(x=>x.id===n));p.oldId=p.id;p.id=n;p.name=(p.name+'(旧)').slice(0,12);p.on=false;p.legacy=true}});H.authV=5}
+ // 廃止されたゲームの保存状態はメニューへ戻す（参加者・成績は保持）。
+ if(H.g&&!GAMES.some(g=>g.id===H.g.type)){H.g=null;H.view='hub';H.hand=null}
  H.ep=(H.ep||0)+1;lastBase=null;seenOps.clear();
  H.players.forEach(p=>{p.on=p.id===me.pid||H.local.includes(p.id);p.w=p.w||0;p.l=p.l||0;p.pen=p.pen||0;if(H.local.includes(p.id)&&!p.ageSet){p.adult=false;p.age='unknown';p.ageSet=true}if(H.local.includes(p.id))p.adult=p.age==='adult'});addPlayer(me.pid,me.name,me.adult);
  if(H.mode==='drink'&&!me.adult)H.mode='soft';
@@ -209,7 +209,7 @@ const bc=()=>{if(mode!=='host')return;syncEp();saveHost();
  if(!pl(H.seat))H.seat=H.host;
  show(H.hand&&pl(H.hand)?handScreen(H.hand):frame(H.seat));
  for(const p of H.players){if(onDevice(p.id))continue;const c=conns.get(p.id);if(c&&c.open)try{c.send({t:'v',h:frame(p.id)})}catch(e){}}};
-const HOSTONLY=new Set(['insTime','insMaster','insGo','iiFmt','iiShuf','iiGo','redo','game','menu','settle','reset','mode','scope','sips','force','insGive','insVoteGo','again','next','seat','seatOk','seatNo','addLocal','kick','lock']);
+const HOSTONLY=new Set(['insTime','insMaster','insGo','redo','game','menu','settle','reset','mode','scope','sips','force','insGive','insVoteGo','again','next','seat','seatOk','seatNo','addLocal','kick','lock']);
 const ctxBase=()=>H.view==='settle'?'settle':!H.g?'hub':`${H.g.id}:${H.g.phase}:${H.g.round||0}:${H.g.n||0}`;
 let lastBase=null;const seenOps=new Map();
 // 受付単位(画面・ラウンド)が変わるたびに世代番号を進め、重複履歴を捨てる
@@ -269,7 +269,7 @@ document.addEventListener('keydown',e=>{const m=sheetEl();
 // 演出をすぐ終わらせる(ゲームの進行には関係しない)
 const skipFx=()=>{app.querySelectorAll('.fx').forEach(e=>e.classList.add('done'))};
 let lastK='',lastT=0,opSeq=0;
-const FINAL=new Set(['insGo','iiReady','iiDone','iiVote','iiGo','undo','redo','sanOk','wOk','wClue','insOk','insVote','insGot','insGive','insVoteGo','itoCheck','cRoll','hlCh','rrPull','pickTo','again','next','game','menu','reset','kick','settle','addLocal','force']);
+const FINAL=new Set(['insGo','undo','redo','sanOk','wOk','wClue','insOk','insVote','insGot','insGive','insVoteGo','itoCheck','cRoll','hlCh','rrPull','pickTo','again','next','game','menu','reset','kick','settle','addLocal','force']);
 const fire=(c,ok)=>{
  if(c.confirm&&!ok){confirmAct=c;openSheet(`<p class="q" id="sheetTitle">${esc(c.confirm)}</p><div class="row"><button data-l="cyes">はい</button><button class="g" data-l="mclose">やめる</button></div>`);return}
  if(c.l){L[c.l]?.(c);if(c.keep&&!sheetEl().hidden)openSheet(null,c.l);return}
@@ -359,10 +359,6 @@ const NX={
  wave:(g,p)=>p===g.psy?(g.phase==='clue'?['act','ヒントを1つ入れて送る']:['wait','みんなの予想を待っています']):g.phase==='clue'?['wait',`${nm(g.psy)}がヒントを考え中`]:(g.gs[p]!=null?['done','予想済み。みんなを待っています']:['act','スライダーで位置を決めて「決定」']),
  hl:(g,p)=>!g.st[p].alive?['wait','脱落。みんなを見守ろう']:g.ch[p]?['done','選択済み。みんなを待っています']:['act','次のカードは上か下か。カードを上下にはじく'],
  chin:(g,p)=>g.hs[p]?['done','確定。みんなを待っています']:['act','お椀をはじいてサイコロを振る'],
- ii:(g,p)=>{const s=iiSide(g,p);if(g.phase==='setup')return isHost(p)?['act','組み合わせを確認して「開始」']:['wait','ホストが組み合わせを決めています'];
-  if(g.phase==='prep')return s<0?['wait','対戦する人が道具を選んでいます']:g.ready[s]?['done','準備OK。相手を待っています']:['act','使う道具を選んで「準備OK」'];
-  if(g.phase==='talk')return s===g.n?['act','道具を見せながら切り抜け方を話して「話し終わった」']:['wait',`${iiName(g,g.n)}が話しています`];
-  return s>=0?['wait','投票を待っています']:g.votes[p]!=null?['done','投票済み。みんなを待っています']:['act','飲むべきなのはどっち？投票']},
  rr:(g,p)=>p===rrCur()?['act','あなたの番。引き金を右へスライド']:['wait',`${nm(rrCur())}の番`]
 };
 const handScreen=id=>`<i hidden data-ctx="${ctxOf()}"></i><div class="hand"><p class="muted">スマホを渡してください</p><p class="big">${nm(id)}</p><p class="muted">本人以外は画面を見ないで</p><button data-a="seatOk">${nm(id)}です、見る</button><button class="g" data-a="seatNo">やめる</button></div>`;
@@ -582,45 +578,6 @@ const chinEnd=()=>{const g=H.g,hs=g.hs,ps=g.ps,rs=ps.map(id=>hs[id].r),mx=Math.m
  const lines=[...ps].sort((a,b)=>hs[b].r-hs[a].r).map(id=>`<p>${nm(id)}:${g.d[id]?g.d[id].map(DIE).join(''):''} <b>${hs[id].n}</b></p>`).join('');
  if(mx===mn)return finish('全員同じ役で引き分け',lines,{win:[],lose:[]});
  finish(`${ps.filter(id=>hs[id].r===mx).map(nm).join('・')}の勝ち！`,lines,{win:ps.filter(id=>hs[id].r===mx),lose:ps.filter(id=>hs[id].r===mn)})};
-
-/* --- 言い訳バトル(1対1か2対2。残りは投票者。票が多い側が飲む、同数は両方) --- */
-const iiSide=(g,id)=>g.sides[0].includes(id)?0:g.sides[1].includes(id)?1:-1;
-const iiName=(g,s)=>g.sides[s].map(nm).join('・');
-const iiDeal=g=>{const n=g.fmt==='2v2'?2:1,sh=shuffle(g.ps);g.sides=[sh.slice(0,n),sh.slice(n,2*n)];g.voters=sh.slice(2*n)};
-I.ii=ps=>{H.g={type:'ii',ps,fmt:ps.length>=6?'2v2':'1v1',phase:'setup',n:0,ready:[0,0],used:[[],[]],votes:{}};iiDeal(H.g)};
-const iiCards=(items,cls='')=>`<div class="iicards">${items.map(t=>`<span class="iicard ${cls}">${esc(t)}</span>`).join('')}</div>`;
-const iiTeams=g=>`<div class="card iiteams"><div class="vs"><p class="big2">${iiName(g,0)}</p><b>VS</b><p class="big2">${iiName(g,1)}</p></div><p class="muted center">投票者:${g.voters.map(nm).join('・')}</p></div>`;
-const iiEvent=g=>`<div class="card center iiev"><p class="muted">こんな時どうする？</p><p class="q">${esc(g.ev)}</p></div>`;
-P.ii=pid=>{const g=H.g,s=iiSide(g,pid);
- if(g.phase==='setup'){const can2=g.ps.length>=5;
-  return `${iiTeams(g)}${isHost(pid)?`<div class="row"><button class="g ${g.fmt==='1v1'?'on':''}" data-a="iiFmt" data-v="1v1">1対1</button><button class="g ${g.fmt==='2v2'?'on':''}" data-a="iiFmt" data-v="2v2" ${can2?'':'disabled'}>2対2${can2?'':'(5人から)'}</button></div><button class="g" data-a="iiShuf">組み合わせをシャッフル</button><button data-a="iiGo">開始</button>`:''}`}
- const ev=iiEvent(g);
- if(g.phase==='prep'){
-  if(s<0)return `${ev}${iiTeams(g)}${status(pid,[0,1].map(i=>g.sides[i][0]),id=>!!g.ready[iiSide(g,id)],'準備状況','準備OK','考え中')}`;
-  if(g.ready[s])return `${ev}<div class="card"><b>使う道具</b>${iiCards(g.used[s].map(i=>g.hands[s][i]),'on')}</div><p>準備OK。相手を待っています</p>`;
-  return `${ev}${peek(`<p class="muted">${s?'右':'左'}チーム${g.fmt==='2v2'?'(相方にだけ見える)':''}の道具</p><div class="iicards">${g.hands[s].map((t,i)=>`<button class="iicard ${g.used[s].includes(i)?'on':''}" data-a="iiUse" data-v="${i}">${esc(t)}</button>`).join('')}</div>`)}<p class="hint">使う道具をタップ(1つ以上)。全部使ってもいい</p><button data-a="iiReady" ${g.used[s].length?'':'disabled'}>準備OK</button>${isHost(pid)?'<button class="g" data-a="force">待たずに進める(ホスト)</button>':''}`}
- if(g.phase==='talk'){const cur=g.n,shown=[0,1].filter(i=>i<=cur);
-  return `${ev}${shown.map(i=>`<div class="card ${i===cur?'iinow':''}"><b>${iiName(g,i)}${i===cur?' が話し中':' の言い訳'}</b>${iiCards(g.used[i].map(k=>g.hands[i][k]),'on')}</div>`).join('')}${s===cur?'<button data-a="iiDone">話し終わった</button>':''}${isHost(pid)&&s!==cur?'<button class="g" data-a="force">次へ進める(ホスト)</button>':''}`}
- // vote
- const both=[0,1].map(i=>`<div class="card"><b>${iiName(g,i)}</b>${iiCards(g.used[i].map(k=>g.hands[i][k]),'on')}</div>`).join('');
- if(s>=0||g.votes[pid]!=null)return `${ev}${both}${status(pid,g.voters,id=>g.votes[id]!=null,'投票状況','投票済み','まだ')}`;
- return `${ev}${both}<h2>飲むべきなのはどっち？</h2><div class="row">${[0,1].map(i=>`<button class="ng" data-a="iiVote" data-v="${i}" data-confirm="${iiName(g,i)}に投票しますか？(変更できません)">${iiName(g,i)}</button>`).join('')}</div>${status(pid,g.voters,id=>g.votes[id]!=null,'投票状況','投票済み','まだ')}`};
-A.iiFmt=(p,v)=>{const g=G('ii',p,'setup');if(!g||!['1v1','2v2'].includes(v)||(v==='2v2'&&g.ps.length<5))return;g.fmt=v;iiDeal(g)};
-A.iiShuf=p=>{const g=G('ii',p,'setup');if(g)iiDeal(g)};
-A.iiGo=p=>{const g=G('ii',p,'setup');if(!g||g.voters.length<1)return;const it=shuffle(II_IT);g.ev=pickTopic(II_EV);g.hands=[it.slice(0,3),it.slice(3,6)];g.phase='prep'};
-A.iiUse=(pid,v)=>{const g=G('ii',pid,'prep'),s=g?iiSide(g,pid):-1;if(s<0||g.ready[s])return;const i=+v;if(!(i>=0&&i<3))return;const u=g.used[s],k=u.indexOf(i);if(k>=0)u.splice(k,1);else u.push(i)};
-A.iiReady=pid=>{const g=G('ii',pid,'prep'),s=g?iiSide(g,pid):-1;if(s<0||g.ready[s]||!g.used[s].length)return;g.ready[s]=1;if(g.ready[0]&&g.ready[1]){g.phase='talk';g.n=0}};
-A.iiDone=pid=>{const g=G('ii',pid,'talk');if(!g||iiSide(g,pid)!==g.n)return;if(g.n===0)g.n=1;else g.phase='vote'};
-A.iiVote=(pid,v)=>{const g=G('ii',pid,'vote');if(!g||!g.voters.includes(pid)||g.votes[pid]!=null||!['0','1'].includes(v))return;g.votes[pid]=+v;if(g.voters.every(id=>g.votes[id]!=null))iiEnd()};
-F.ii=()=>{const g=H.g;
- if(g.phase==='setup')return A.iiGo(H.host);
- if(g.phase==='prep'){[0,1].forEach(s=>{if(!g.used[s].length)g.used[s]=[0,1,2];g.ready[s]=1});g.phase='talk';g.n=0;return}
- if(g.phase==='talk'){if(g.n===0)g.n=1;else g.phase='vote';return}
- iiEnd()};
-const iiEnd=()=>{const g=H.g,c=[0,1].map(i=>g.voters.filter(id=>g.votes[id]===i).length);
- const loseS=c[0]===c[1]?[0,1]:[c[0]>c[1]?0:1],lose=loseS.flatMap(i=>g.sides[i]),win=loseS.length>1?[]:g.sides[1-loseS[0]];
- const title=loseS.length>1?`${c[0]}対${c[1]}の同数！両方飲む`:`${iiName(g,loseS[0])}が飲む！`;
- finish(title,`<p class="q">${esc(g.ev)}</p>${[0,1].map(i=>`<p><b>${iiName(g,i)}:${c[i]}票</b></p>${iiCards(g.used[i].map(k=>g.hands[i][k]),'on')}`).join('')}`,{win,lose,drink:lose})};
 
 /* --- ロシアンルーレット(手番制) --- */
 I.rr=ps=>{H.g={type:'rr',ps,b:rnd(6),pos:0,ci:H.turn%ps.length,msg:'',n:0,phase:'play'}};
