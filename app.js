@@ -19,7 +19,7 @@ const GAMES=[
  {id:'hl',c:'上か下か、外したら脱落',name:'ハイ&ロー',min:1,d:'全員同じカードで上か下か。最後まで残った人の勝ち',
   rules:['全員が同じカードを見て、次のカードが上か下かを選ぶ','外したら脱落。同じ数字ならセーフ','残っている全員が外したら、その回はやり直し','最後の1人が勝ち。最初に脱落した人が一番負け','1人で遊ぶときは5連続で当てたら勝ち']},
  {id:'chin',c:'サイコロ三つで勝負',name:'チンチロ',min:2,d:'全員同時にサイコロ。強い役が勝ち',
-  rules:['各自サイコロ3つを、役が出るまで最大3回振る(1タップで自動)','強さ:ピンゾロ(1・1・1)>ゾロ目>シゴロ(4・5・6)>目(2つそろって残りの数)>目なし>ヒフミ(1・2・3)','一番強い人が勝ち、一番弱い人が負け']},
+  rules:['各自サイコロ3つをお椀に投げ入れる。目なしなら自分で振り直し、最大3回','強さ:ピンゾロ(1・1・1)>ゾロ目>シゴロ(4・5・6)>目(2つそろって残りの数)>目なし>ヒフミ(1・2・3)','一番強い人が勝ち、一番弱い人が負け']},
  {id:'mem',c:'8枚からペアを探せ',name:'4種類神経衰弱',min:2,d:'1〜4が2枚ずつ、8枚のカードから同じ数字を見つけよう',
   rules:['1〜4が2枚ずつ、合計8枚のカードを裏向きに並べる','順番にカードを2枚めくる。同じ数字なら1ペア獲得してもう一度自分の番','違う数字なら少し待って裏に戻し、次の人へ交代','4ペアを取り終えたら終了。獲得ペア数が最多の人が勝ち、最少の人が負け。同点は同順位']},
  {id:'rr',c:'引き金を引け',name:'ロシアンルーレット',min:1,d:'6発中1発が当たり。順番に引き金を引く',
@@ -83,7 +83,9 @@ const SFX={
  // セーフ:軽いチャイムと少しの玉
  reveal:()=>{[1319,1760].forEach((f,i)=>tone(f,.25,'triangle',.08,i*.09));coins(8,.5,.15)},
  card:()=>{noise(.06,.12,0,4000);tone(880,.09,'triangle',.1,.05)},
- dice:()=>range(9).forEach(i=>{noise(.03,.12,i*.07,2000);tone(160+rnd(380),.03,'square',.04,i*.07)}),
+ dice:()=>{[0,.08,.17,.26,.36,.48,.62,.79,.99,1.23,1.48].forEach((t,i)=>{const v=.15-i*.009;noise(.035,v,t,1800);tone(250+rnd(420),.065,'triangle',v*.65,t);tone(810+rnd(520),.045,'sine',v*.32,t+.008)})},
+ chinStop:()=>{noise(.04,.06,0,1500);tone(420,.12,'triangle',.09)},
+ chinHit:()=>{[659,880,1175].forEach((f,i)=>tone(f,.18,'triangle',.10,i*.075))},
  spin:()=>range(14).forEach(i=>noise(.02,.08,i*.05*(1+i*.08),3000)),
  click:()=>{noise(.05,.3,0,2500);tone(140,.08,'square',.12)},
  bang:()=>{noise(.7,.5,0,200);tone(70,.5,'sawtooth',.25)},
@@ -361,7 +363,7 @@ const NX={
  ins:(g,p)=>g.phase==='setup'?(isHost(p)?['act','質問時間とマスターを決めて「役職を配る」']:['wait','ホストが設定しています']):g.phase==='role'?(g.ready[p]?['done','確認済み。みんなを待っています']:['act','役職を確認して「隠す」']):g.phase==='q'?(p===g.m?['act','正解が出たら「正解が出た！」']:['act',`マスター${nm(g.m)}に、はい・いいえで答えられる質問をしよう`]):g.phase==='d'?['act','話し合い。インサイダーは誰？']:(g.votes[p]?['done','投票済み。みんなを待っています']:['act','インサイダーだと思う人に投票']),
  wave:(g,p)=>p===g.psy?(g.phase==='clue'?['act','ヒントを1つ入れて送る']:['wait','みんなの予想を待っています']):g.phase==='clue'?['wait',`${nm(g.psy)}がヒントを考え中`]:(g.gs[p]!=null?['done','予想済み。みんなを待っています']:['act','スライダーで位置を決めて「決定」']),
  hl:(g,p)=>!g.st[p].alive?['wait','脱落。みんなを見守ろう']:g.ch[p]?['done','選択済み。みんなを待っています']:['act','次のカードは上か下か。カードを上下にはじく'],
- chin:(g,p)=>g.hs[p]?['done','確定。みんなを待っています']:['act','お椀をはじいてサイコロを振る'],
+ chin:(g,p)=>g.hs[p]?['done','確定。みんなを待っています']:g.rolling?.[p]?['wait','サイコロが転がっています…']:['act',(g.tries[p]||0)?'目なし！ もう一度振ろう':'お椀をはじいてサイコロを振る'],
  mem:(g,p)=>g.phase==='reveal'?['wait','2枚の数字を確認しよう']:p===memCur(g)?['act',g.open.length?'2枚目を選ぼう':'1枚目を選ぼう']:['wait',`${nm(memCur(g))}の番`],
  rr:(g,p)=>p===rrCur()?['act','あなたの番。引き金を右へスライド']:['wait',`${nm(rrCur())}の番`]
 };
@@ -571,13 +573,23 @@ const hand=d=>{const[a,b,c]=[...d].sort((x,y)=>x-y);
  if(a===1&&b===2&&c===3)return{r:-1,n:'ヒフミ'};
  if(a===b)return{r:c,n:`${c}の目`};if(b===c)return{r:a,n:`${a}の目`};
  return{r:0,n:'目なし'}};
-I.chin=ps=>{H.g={type:'chin',ps,d:{},rolls:{},tries:{},hs:{},phase:'roll'}};
-P.chin=pid=>{const g=H.g,d=g.d[pid],h=g.hs[pid],t=g.tries[pid]||0;
- return `${t?sound('dice',g.id+pid+t):''}<h2>チンチロ</h2><div class="card center tray" ${h?'':'data-gz="flick" data-go="[data-a=cRoll]"'}><p class="muted">${nm(pid)}</p>${d?fx('roll dice',g.id+'d'+pid+t,d.map(DIE).join(''),'p'):'<p class="dice">－ － －</p>'}<p class="big handname">${h?h.n:''}</p></div>
- ${(g.rolls[pid]||[]).length>1?`<p class="muted center">目なし:${g.rolls[pid].slice(0,-1).map(d=>d.map(DIE).join('')).join('、')}</p>`:''}${h?'<p>確定。みんなを待っています</p>':'<p class="hint">お椀(上の枠)をはじいてサイコロを振る</p><button class="g" data-a="cRoll">ボタンで振る(目が出るまで最大3回)</button>'}
- <div class="card"><b>みんなの役</b>${g.ps.map(id=>`<p>${nm(id)}:${g.hs[id]?`<b>${g.hs[id].n}</b>`:`<span class="st ${pl(id)&&!pl(id).on?'off':'todo'}">${pl(id)&&!pl(id).on?'切断中':'まだ'}</span>${passBtn(pid,id)}`}</p>`).join('')}${isHost(pid)&&!g.ps.every(id=>g.hs[id])?'<button class="g" data-a="force">待たずに進める(ホスト)</button>':''}</div>`};
-A.cRoll=pid=>{const g=G('chin',pid);if(!g||g.hs[pid])return;const rs=g.rolls[pid]=[];let h;do{const d=[0,0,0].map(()=>1+rnd(6));rs.push(d);g.d[pid]=d;h=hand(d)}while(h.r===0&&rs.length<3);g.tries[pid]=rs.length;g.hs[pid]=h;if(g.ps.every(id=>g.hs[id]))chinEnd()};
-F.chin=()=>{const g=H.g;g.ps.forEach(id=>{if(!g.hs[id])g.hs[id]=g.d[id]?hand(g.d[id]):{r:0,n:'目なし'}});chinEnd()};
+I.chin=ps=>{H.g={type:'chin',ps,d:{},rolls:{},tries:{},hs:{},rolling:{},phase:'roll'}};
+const CHIN_MS=2100;
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const chinDie=(v,i,rolling=false)=>`<div class="chin-die d${i} ${rolling?'tumbling':''}" style="--i:${i}" aria-label="${rolling?'転がるサイコロ':v+'の目'}"><div class="chin-face">${range(9).map(p=>`<i class="${PIPS[v].includes(p)?'pip':''}"></i>`).join('')}</div></div>`;
+const chinRollDice=()=>[4,5,2].map((v,i)=>chinDie(v,i,true)).join('');
+P.chin=pid=>{const g=H.g,d=g.d[pid],h=g.hs[pid],t=g.tries[pid]||0,r=g.rolling?.[pid],can=!h&&!r;
+ const elapsed=r?Math.max(0,Math.min(CHIN_MS,Date.now()-r.start)):0;
+ const cue=r?sound('dice',g.id+'roll'+pid+r.seq):t?sound(h&&h.r>0?'chinHit':'chinStop',g.id+'land'+pid+t):'';
+ const role=r?'転がっています…':h?h.n:t?'目なし・振り直し！':'投げ入れよう';
+ const special=!r&&h&&h.r>=80?' special':!r&&h&&h.r<0?' bust':'';
+ return `${cue}<div class="card center chin-stage${special}"><div class="chin-top"><span>${nm(pid)}</span><span>第 ${r?Math.min(3,t+1):Math.max(1,t)} 投 / 3</span></div><div class="chin-attempts">${range(3).map(i=>`<i class="${i<t?'used':i===t&&!h?'active':''}">${i+1}</i>`).join('')}</div><div class="chin-bowl tray ${r?'is-rolling':can?'ready':''}" style="--elapsed:-${elapsed}ms" ${can?'data-gz="flick" data-go="[data-a=cRoll]"':''}><div class="chin-rim"></div><div class="chin-interior"><div class="chin-dice">${r?chinRollDice():d?d.map((v,i)=>chinDie(v,i)).join(''):[1,3,5].map((v,i)=>chinDie(v,i)).join('')}</div></div>${!d&&!r?'<span class="chin-hint-overlay">お椀をはじく</span>':''}</div><p class="chin-role" aria-live="polite">${role}</p><p class="muted">${r?'止まるまでお待ちください':h?'役が確定しました':t?'残り '+(3-t)+' 回':'上にフリック、またはボタンで投げる'}</p>${can?`<button class="chin-throw" data-a="cRoll">${t?'もう一度振る':'サイコロを投げる'}</button>`:''}</div>
+ ${(g.rolls[pid]||[]).length?`<div class="card chin-history"><b>投球履歴</b>${g.rolls[pid].map((v,i)=>`<p><span>${i+1}投目</span><strong>${v.map(DIE).join(' ')}</strong><span>${hand(v).n}</span></p>`).join('')}</div>`:''}
+ <div class="card"><b>みんなの役</b>${g.ps.map(id=>`<p>${nm(id)}:${g.hs[id]?`<b>${g.hs[id].n}</b>`:`<span class="st ${pl(id)&&!pl(id).on?'off':'todo'}">${g.rolling?.[id]?'投球中…':pl(id)&&!pl(id).on?'切断中':(g.tries[id]||0)?'振り直し中':'まだ'}</span>${passBtn(pid,id)}`}</p>`).join('')}${isHost(pid)&&!g.ps.every(id=>g.hs[id])&&!Object.keys(g.rolling||{}).length?'<button class="g" data-a="force" data-confirm="未確定の人を目なしとして終了しますか？">待たずに進める(ホスト)</button>':''}</div>`};
+A.cRoll=pid=>{const g=G('chin',pid,'roll');if(!g||g.hs[pid]||(g.tries[pid]||0)>=3)return;g.rolling=g.rolling||{};if(g.rolling[pid])return;const now=Date.now();g.rolling[pid]={start:now,end:now+CHIN_MS,seq:(g.tries[pid]||0)+1,d:[0,0,0].map(()=>1+rnd(6))}};
+const chinResolve=(g,pid)=>{const r=g.rolling?.[pid];if(!r||g.phase!=='roll')return false;delete g.rolling[pid];const rs=g.rolls[pid]||(g.rolls[pid]=[]);rs.push(r.d);g.d[pid]=r.d;g.tries[pid]=rs.length;const h=hand(r.d);if(h.r!==0||rs.length>=3)g.hs[pid]=h;return true};
+setInterval(()=>{if(mode!=='host'||H?.g?.type!=='chin'||H.g.phase!=='roll')return;const g=H.g;let changed=false;for(const id of Object.keys(g.rolling||{})){if(Date.now()>=g.rolling[id].end)changed=chinResolve(g,id)||changed}if(changed){if(g.ps.every(id=>g.hs[id]))chinEnd();bc()}},100);
+F.chin=()=>{const g=H.g;if(Object.keys(g.rolling||{}).length)return;g.ps.forEach(id=>{if(!g.hs[id])g.hs[id]=g.d[id]?hand(g.d[id]):{r:0,n:'目なし'}});chinEnd()};
 const chinEnd=()=>{const g=H.g,hs=g.hs,ps=g.ps,rs=ps.map(id=>hs[id].r),mx=Math.max(...rs),mn=Math.min(...rs);
  const lines=[...ps].sort((a,b)=>hs[b].r-hs[a].r).map(id=>`<p>${nm(id)}:${g.d[id]?g.d[id].map(DIE).join(''):''} <b>${hs[id].n}</b></p>`).join('');
  if(mx===mn)return finish('全員同じ役で引き分け',lines,{win:[],lose:[]});
