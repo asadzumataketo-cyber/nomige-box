@@ -62,7 +62,7 @@ const reduceOS=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)')
 const dev={peek:ls.get('nm-peek')!==false,snd:ls.get('nm-snd')!==false,vib:ls.get('nm-vib')!==false,motion:ls.get('nm-motion')||(reduceOS?'off':'full')};
 const MOTION={full:'標準',lite:'控えめ',off:'オフ'};
 const applyMotion=()=>{document.documentElement.dataset.motion=dev.motion;document.documentElement.dataset.peek=dev.peek?'on':'off'};applyMotion();
-try{const mq=matchMedia('(prefers-reduced-motion: reduce)');const onMq=()=>{if(ls.get('nm-motion'))return;dev.motion=mq.matches?'off':'full';applyMotion()};mq.addEventListener?mq.addEventListener('change',onMq):mq.addListener&&mq.addListener(onMq)}catch(e){}
+try{const mq=matchMedia('(prefers-reduced-motion: reduce)');const onMq=()=>{if(ls.get('nm-motion'))return;dev.motion=mq.matches?'off':'full';applyMotion();try{c3sync()}catch(e){}};mq.addEventListener?mq.addEventListener('change',onMq):mq.addListener&&mq.addListener(onMq)}catch(e){}
 let AC=null,NOISE=null;
 const unlock=()=>{if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})};
 const tone=(f,d,type='sine',v=.15,when=0)=>{if(!AC)return;const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)};
@@ -124,9 +124,23 @@ const show=h=>{pending=0;app.classList.remove('busy');if(h===last)return;last=h;
  if(openRules){const d=app.querySelector('details.rules');if(d)d.open=true}
  const wr=$('#wr'),wm=$('#wm');if(wr&&wm)wm.style.left=wr.value+'%';
  app.querySelectorAll('[data-rem]').forEach(e=>{e.dataset.end=Date.now()+ +e.dataset.rem;e.textContent=fmt(+e.dataset.rem/1000)});
+ c3sync();
  app.querySelectorAll('.fx').forEach(e=>{const id=e.dataset.fx;if(fxSeen.has(id))e.classList.add('done');else fxSeen.add(id)});
  app.querySelectorAll('[data-sfx]').forEach(e=>{const id=e.dataset.sid;if(id&&!played.has(id)){played.add(id);const d=dev.motion==='off'?0:(+e.dataset.delay||0);if(dev.motion==='off'&&e.dataset.sfx==='drum')return;d?sfxTimers.push(setTimeout(()=>sfx(e.dataset.sfx),d)):sfx(e.dataset.sfx)}});
  if(played.size>400)played.clear();if(fxSeen.size>400)fxSeen.clear()};
+/* --- チンチロ3D(チンチロ画面でだけ遅延読み込み。使えない時は今までのCSS版で遊べる) --- */
+let C3=null,c3Loading=false,c3Fail=false,c3Shown=0;
+const c3ok=()=>dev.motion!=='off'&&!c3Fail;
+const c3off=()=>document.querySelectorAll('.c3-on,.c3-wait').forEach(e=>e.classList.remove('c3-on','c3-wait'));
+const c3sync=()=>{const m=app.querySelector('.c3-mount');c3Shown=performance.now();
+ if(C3){if(!C3.sync(m,c3ok(),c3Shown))c3off();return}
+ if(!m||!c3ok()||c3Loading)return;c3Loading=true;
+ import('./chin3d/chin3d.js').then(mod=>mod.create({audio:()=>dev.snd&&AC?AC:null,sfx:k=>sfx(k),markPlayed:sid=>played.add(sid),motion:()=>dev.motion,
+  onFail:()=>{c3Fail=true;const c=C3;C3=null;c3off();try{c&&c.dispose()}catch(e){}},
+  onIdle:()=>{const c=C3;C3=null;try{c&&c.dispose()}catch(e){}}}))
+ .then(c=>{C3=c;c3Loading=false;const m2=app.querySelector('.c3-mount');if(!C3.sync(m2,c3ok(),m2===m?c3Shown:performance.now()))c3off()})
+ .catch(e=>{console.warn('chin3d',e);c3Fail=true;c3Loading=false})};
+window.__nomigeC3=()=>C3&&C3.info();window.__nomigeC3freeze=t=>C3&&C3.freeze(t);
 let lastSec=-1;
 setInterval(()=>{app.querySelectorAll('[data-end]').forEach(e=>{const r=(+e.dataset.end-Date.now())/1000;e.textContent=fmt(r);const s=Math.ceil(r);if(s<=10&&s>0&&s!==lastSec){lastSec=s;sfx('tick');e.classList.toggle('hurry',true)}})},250);
 
@@ -163,7 +177,7 @@ const L={
  snd(){dev.snd=!dev.snd;ls.set('nm-snd',dev.snd);toast('音 '+(dev.snd?'オン':'オフ'));if(!mode)lobby()},
  vib(){dev.vib=!dev.vib;ls.set('nm-vib',dev.vib);toast('振動 '+(dev.vib?'オン':'オフ'));if(!mode)lobby()},
  peek(){dev.peek=!dev.peek;ls.set('nm-peek',dev.peek);applyMotion();toast('自分のカード '+(dev.peek?'伏せる(長押しで見る)':'いつも表'));if(!mode)lobby()},
- motion(){const k=Object.keys(MOTION);dev.motion=k[(k.indexOf(dev.motion)+1)%k.length];ls.set('nm-motion',dev.motion);applyMotion();toast('演出 '+MOTION[dev.motion]);if(!mode)lobby()},
+ motion(){const k=Object.keys(MOTION);dev.motion=k[(k.indexOf(dev.motion)+1)%k.length];ls.set('nm-motion',dev.motion);applyMotion();c3sync();toast('演出 '+MOTION[dev.motion]);if(!mode)lobby()},
  settings(){openSheet()},
  mclose(){closeSheet()},
  cyes(){const c=confirmAct;closeSheet();if(c)fire(c,true)},
@@ -315,7 +329,7 @@ app.addEventListener('pointermove',e=>{if(!gs)return;
  if(gs.k==='peek'||!gs.el.isConnected)return;
  const dx=e.clientX-gs.x,dy=e.clientY-gs.y;
  if(gs.k==='swipe')gs.el.style.transform=`translateY(${Math.max(-70,Math.min(70,dy))}px) rotate(${dy/14}deg)`;
- else if(gs.k==='flick')gs.el.style.transform=`translate(${dx*.6}px,${dy*.6}px) rotate(${dx/6}deg)`;
+ else if(gs.k==='flick'){if(!gs.el.classList.contains('c3-on'))gs.el.style.transform=`translate(${dx*.6}px,${dy*.6}px) rotate(${dx/6}deg)`}
  else if(gs.k==='drag')gs.el.style.transform=`translateY(${dy}px)`;
  else if(gs.k==='slide'){const max=gs.z.clientWidth-gs.el.offsetWidth-8;gs.max=max;gs.p=Math.max(0,Math.min(1,dx/max));gs.el.style.transform=`translateX(${gs.p*max}px)`}});
 const gEnd=e=>{const g=gs;gs=null;if(!g)return;
@@ -324,7 +338,8 @@ const gEnd=e=>{const g=gs;gs=null;if(!g)return;
  const dx=e.clientX-g.x,dy=e.clientY-g.y,dt=Math.max(1,Date.now()-g.t),dist=Math.hypot(dx,dy),cancel=e.type==='pointercancel';
  let ok=false;if(dist>10){gestT=1;setTimeout(()=>{gestT=0},0)}
  if(!cancel&&g.k==='swipe'&&Math.abs(dy)>45&&Math.abs(dy)>Math.abs(dx))ok=press(dy<0?g.z.dataset.up:g.z.dataset.down);
- else if(!cancel&&g.k==='flick'&&(dist>110||dist>55&&dist/dt>.35)){g.el.classList.add('thrown');ok=press(g.z.dataset.go)}
+ else if(!cancel&&g.k==='flick'&&(dist>110||dist>55&&dist/dt>.35)){g.el.classList.add('thrown');
+  const sp=Math.min(1,dist/dt/1.4),b=app.querySelector(g.z.dataset.go);if(b)b.dataset.v=(dx/dist*sp).toFixed(2)+','+(dy/dist*sp).toFixed(2);ok=press(g.z.dataset.go)}
  else if(!cancel&&g.k==='slide'&&g.p>=.88)ok=press('.slide .thumb');
  else if(!cancel&&g.k==='drag'){const h=g.el.offsetHeight||44,n=Math.round(dy/h);if(n){const ctx=(app.querySelector('[data-ctx]')||{dataset:{}}).dataset.ctx;for(let i=0;i<Math.abs(n);i++)fire({a:'mv',v:n>0?'1':'-1',f:{},ctx});ok=true;sfx('tap')}}
  if(ok)buzz('tap');if(g.el.isConnected)gReset(g.el)};
@@ -574,7 +589,7 @@ const hand=d=>{const[a,b,c]=[...d].sort((x,y)=>x-y);
  if(a===b)return{r:c,n:`${c}の目`};if(b===c)return{r:a,n:`${a}の目`};
  return{r:0,n:'目なし'}};
 I.chin=ps=>{H.g={type:'chin',ps,d:{},rolls:{},tries:{},hs:{},rolling:{},phase:'roll'}};
-const CHIN_MS=2100;
+const CHIN_MS=2700;
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const chinDie=(v,i,rolling=false)=>`<div class="chin-die d${i} ${rolling?'tumbling':''}" style="--i:${i}" aria-label="${rolling?'転がるサイコロ':v+'の目'}"><div class="chin-face">${range(9).map(p=>`<i class="${PIPS[v].includes(p)?'pip':''}"></i>`).join('')}</div></div>`;
 const chinRollDice=()=>[4,5,2].map((v,i)=>chinDie(v,i,true)).join('');
@@ -582,12 +597,15 @@ P.chin=pid=>{const g=H.g,d=g.d[pid],h=g.hs[pid],t=g.tries[pid]||0,r=g.rolling?.[
  const elapsed=r?Math.max(0,Math.min(CHIN_MS,Date.now()-r.start)):0;
  const cue=r?sound('dice',g.id+'roll'+pid+r.seq):t?sound(h&&h.r>0?'chinHit':'chinStop',g.id+'land'+pid+t):'';
  const role=r?'転がっています…':h?h.n:t?'目なし・振り直し！':'投げ入れよう';
+ const c3=r?{k:r.seq,st:'roll',d:r.d,fl:r.fl}:t&&d?{k:t,st:'rest',d,fl:g.fl?.[pid]}:{k:0,st:'idle',d:[1,3,5]};
+ const mount=`<div class="c3-mount" data-c3key="${esc(g.id+':'+pid+':'+c3.k)}" data-c3st="${c3.st}" data-c3d="${c3.d.join(',')}" data-c3el="${r?elapsed:0}" data-c3fl="${(c3.fl||[0,-.55]).join(',')}"></div>`;
  const special=!r&&h&&h.r>=80?' special':!r&&h&&h.r<0?' bust':'';
- return `${cue}<div class="card center chin-stage${special}"><div class="chin-top"><span>${nm(pid)}</span><span>第 ${r?Math.min(3,t+1):Math.max(1,t)} 投 / 3</span></div><div class="chin-attempts">${range(3).map(i=>`<i class="${i<t?'used':i===t&&!h?'active':''}">${i+1}</i>`).join('')}</div><div class="chin-bowl tray ${r?'is-rolling':can?'ready':''}" style="--elapsed:-${elapsed}ms" ${can?'data-gz="flick" data-go="[data-a=cRoll]"':''}><div class="chin-rim"></div><div class="chin-interior"><div class="chin-dice">${r?chinRollDice():d?d.map((v,i)=>chinDie(v,i)).join(''):[1,3,5].map((v,i)=>chinDie(v,i)).join('')}</div></div>${!d&&!r?'<span class="chin-hint-overlay">お椀をはじく</span>':''}</div><p class="chin-role" aria-live="polite">${role}</p><p class="muted">${r?'止まるまでお待ちください':h?'役が確定しました':t?'残り '+(3-t)+' 回':'上にフリック、またはボタンで投げる'}</p>${can?`<button class="chin-throw" data-a="cRoll">${t?'もう一度振る':'サイコロを投げる'}</button>`:''}</div>
+ return `${cue}<div class="card center chin-stage${special}"><div class="chin-top"><span>${nm(pid)}</span><span>第 ${r?Math.min(3,t+1):Math.max(1,t)} 投 / 3</span></div><div class="chin-attempts">${range(3).map(i=>`<i class="${i<t?'used':i===t&&!h?'active':''}">${i+1}</i>`).join('')}</div><div class="chin-bowl tray ${r?'is-rolling':can?'ready':''}" style="--elapsed:-${elapsed}ms" ${can?'data-gz="flick" data-go="[data-a=cRoll]"':''}>${mount}<div class="chin-rim"></div><div class="chin-interior"><div class="chin-dice">${r?chinRollDice():d?d.map((v,i)=>chinDie(v,i)).join(''):[1,3,5].map((v,i)=>chinDie(v,i)).join('')}</div></div>${!d&&!r?'<span class="chin-hint-overlay">お椀をはじく</span>':''}</div><p class="chin-role" aria-live="polite">${role}</p><p class="muted">${r?'止まるまでお待ちください':h?'役が確定しました':t?'残り '+(3-t)+' 回':'上にフリック、またはボタンで投げる'}</p>${can?`<button class="chin-throw" data-a="cRoll">${t?'もう一度振る':'サイコロを投げる'}</button>`:''}</div>
  ${(g.rolls[pid]||[]).length?`<div class="card chin-history"><b>投球履歴</b>${g.rolls[pid].map((v,i)=>`<p><span>${i+1}投目</span><strong>${v.map(DIE).join(' ')}</strong><span>${hand(v).n}</span></p>`).join('')}</div>`:''}
  <div class="card"><b>みんなの役</b>${g.ps.map(id=>`<p>${nm(id)}:${g.hs[id]?`<b>${g.hs[id].n}</b>`:`<span class="st ${pl(id)&&!pl(id).on?'off':'todo'}">${g.rolling?.[id]?'投球中…':pl(id)&&!pl(id).on?'切断中':(g.tries[id]||0)?'振り直し中':'まだ'}</span>${passBtn(pid,id)}`}</p>`).join('')}${isHost(pid)&&!g.ps.every(id=>g.hs[id])&&!Object.keys(g.rolling||{}).length?'<button class="g" data-a="force" data-confirm="未確定の人を目なしとして終了しますか？">待たずに進める(ホスト)</button>':''}</div>`};
-A.cRoll=pid=>{const g=G('chin',pid,'roll');if(!g||g.hs[pid]||(g.tries[pid]||0)>=3)return;g.rolling=g.rolling||{};if(g.rolling[pid])return;const now=Date.now();g.rolling[pid]={start:now,end:now+CHIN_MS,seq:(g.tries[pid]||0)+1,d:[0,0,0].map(()=>1+rnd(6))}};
-const chinResolve=(g,pid)=>{const r=g.rolling?.[pid];if(!r||g.phase!=='roll')return false;delete g.rolling[pid];const rs=g.rolls[pid]||(g.rolls[pid]=[]);rs.push(r.d);g.d[pid]=r.d;g.tries[pid]=rs.length;const h=hand(r.d);if(h.r!==0||rs.length>=3)g.hs[pid]=h;return true};
+const chinFlick=v=>{const a=String(v||'').split(',').map(Number);return a.length===2&&a.every(Number.isFinite)?a.map(x=>Math.round(Math.max(-1,Math.min(1,x))*100)/100):[0,-.55]};
+A.cRoll=(pid,v)=>{const g=G('chin',pid,'roll');if(!g||g.hs[pid]||(g.tries[pid]||0)>=3)return;g.rolling=g.rolling||{};if(g.rolling[pid])return;const now=Date.now();g.rolling[pid]={start:now,end:now+CHIN_MS,seq:(g.tries[pid]||0)+1,d:[0,0,0].map(()=>1+rnd(6)),fl:chinFlick(v)}};
+const chinResolve=(g,pid)=>{const r=g.rolling?.[pid];if(!r||g.phase!=='roll')return false;delete g.rolling[pid];const rs=g.rolls[pid]||(g.rolls[pid]=[]);rs.push(r.d);g.d[pid]=r.d;(g.fl=g.fl||{})[pid]=r.fl;g.tries[pid]=rs.length;const h=hand(r.d);if(h.r!==0||rs.length>=3)g.hs[pid]=h;return true};
 setInterval(()=>{if(mode!=='host'||H?.g?.type!=='chin'||H.g.phase!=='roll')return;const g=H.g;let changed=false;for(const id of Object.keys(g.rolling||{})){if(Date.now()>=g.rolling[id].end)changed=chinResolve(g,id)||changed}if(changed){if(g.ps.every(id=>g.hs[id]))g.finishAt=Date.now()+1100;bc()}if(g.finishAt&&Date.now()>=g.finishAt){chinEnd();bc()}},100);
 F.chin=()=>{const g=H.g;if(Object.keys(g.rolling||{}).length)return;g.ps.forEach(id=>{if(!g.hs[id])g.hs[id]=g.d[id]?hand(g.d[id]):{r:0,n:'目なし'}});chinEnd()};
 const chinEnd=()=>{const g=H.g,hs=g.hs,ps=g.ps,rs=ps.map(id=>hs[id].r),mx=Math.max(...rs),mn=Math.min(...rs);
