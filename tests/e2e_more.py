@@ -47,14 +47,15 @@ with sync_playwright() as p:
     # 4) 投球中に席を切り替える(画面が丸ごと差し替わる)→ 再生し直さず、両者の表示が確定と一致
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=GL)
     pg, errs = page(b)
+    pg.fill('input[data-f=lname]', 'さくら'); pg.click('[data-a=addLocal][data-v="1"]')  # 3人目(2人とも確定してゲームが終わらないように)
     pg.click('[data-a=game][data-v=chin]'); pg.wait_for_function('window.__nomigeC3 && window.__nomigeC3()', timeout=30000)
     pg.click('[data-a=cRoll]'); pg.wait_for_timeout(250)
     pg.locator('.seats button', has_text='ゆうき').first.click(); pg.click('[data-a=seatOk]')
     pg.click('[data-a=cRoll]'); pg.wait_for_timeout(300)
     pg.locator('.seats button', has_text='たけと').first.click(); pg.click('[data-a=seatOk]')
-    pg.wait_for_timeout(3200)
+    pg.wait_for_timeout(4500)
     i1 = pg.evaluate('window.__nomigeC3()'); h1 = pg.locator('.chin-history p strong').all_inner_texts()
-    pg.locator('.seats button', has_text='ゆうき').first.click(); pg.click('[data-a=seatOk]'); pg.wait_for_timeout(600)
+    pg.locator('.seats button', has_text='ゆうき').first.click(); pg.click('[data-a=seatOk]'); pg.wait_for_timeout(1500)
     i2 = pg.evaluate('window.__nomigeC3()'); h2 = pg.locator('.chin-history p strong').all_inner_texts()
     tod = lambda h: [DIE.index(c) + 1 for c in h[-1].split()]
     R['seat_switch'] = {'たけと': [tod(h1), i1['top']], 'ゆうき': [tod(h2), i2['top']], '一致': tod(h1) == i1['top'] and tod(h2) == i2['top'], 'canvas数': pg.evaluate("document.querySelectorAll('canvas.c3-canvas').length"), 'errors': errs}

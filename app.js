@@ -40,6 +40,10 @@ const range=n=>[...Array(n).keys()];
 const uniq=a=>[...new Set(a)];
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const CARD=c=>['A','2','3','4','5','6','7','8','9','10','J','Q','K'][c-1];
+const SUIT=['♠','♥','♦','♣'];
+// トランプの表面(四隅の数字とマーク・中央の大きな数字)。s が無いときは数字だけのカード
+const face=(r,s)=>`<span class="pcf${s==='♥'||s==='♦'?' red':''}${s?'':' nosuit'}"><i class="pc-i">${r}${s?'<br>'+s:''}</i><b>${r}</b>${s?`<em>${s}</em>`:''}<i class="pc-i br">${r}${s?'<br>'+s:''}</i></span>`;
+const hlFace=c=>face(CARD(c),SUIT[c%4]);
 const DIE=d=>'⚀⚁⚂⚃⚄⚅'[d-1];
 const rid=()=>Math.random().toString(36).slice(2,10);
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -156,7 +160,7 @@ ${msg?`<p class="pen">${esc(msg)}</p>`:''}
 <div class="card"><label for="nmIn"><b>あなたの名前</b></label><input type="text" id="nmIn" maxlength="10" value="${esc(me.name)}" autocomplete="nickname" enterkeyhint="done"></div>
 <div class="card"><label for="pwIn"><b>合言葉で遊ぶ</b></label><p class="muted">同じ合言葉を入れた人どうしが、同じ部屋に入れます。最初に入った人がホスト(進行役)</p><input type="text" id="pwIn" maxlength="20" placeholder="例:からあげパンダ42" value="${esc(urlCode)}" aria-label="合言葉" autocomplete="off" enterkeyhint="go"><div class="row"><button data-l="enter" style="flex:2">入る</button><button class="g" data-l="randpw" style="flex:1">おまかせ</button></div><p class="muted">知らない人と被らないよう、少し変わった合言葉がおすすめ</p></div>
 <div class="card"><b>1台で遊ぶ</b><p class="muted">通信なし。このスマホを回して遊びます</p><button class="g" data-l="solo">1台で遊ぶ</button></div>
-<div class="row"><button class="g" data-l="howto">遊び方</button><button class="g" data-l="snd">音 ${dev.snd?'オン':'オフ'}</button><button class="g" data-l="vib">振動 ${dev.vib?'オン':'オフ'}</button><button class="g" data-l="motion">演出 ${MOTION[dev.motion]}</button><button class="g" data-l="peek">自分のカード ${dev.peek?'伏せる':'いつも表'}</button></div>
+<div class="row devrow"><button class="g" data-l="howto">遊び方</button><button class="g" data-l="snd">音 ${dev.snd?'オン':'オフ'}</button><button class="g" data-l="vib">振動 ${dev.vib?'オン':'オフ'}</button><button class="g" data-l="motion">演出 ${MOTION[dev.motion]}</button><button class="g" data-l="peek">自分のカード ${dev.peek?'伏せる':'いつも表'}</button></div>
 <p class="note">年齢の設定は<button class="g mini" data-l="regate">変更</button></p>`)};
 const howto=()=>show(`<h1>遊び方</h1><p>全員が同じ合言葉を入れて「入る」を押すと、同じ部屋に集まれます。最初に入った人がホスト(進行役)。QRコードや招待URLからでも入れます。スマホが1台しかない時は「1台で遊ぶ」で、画面の指示に従ってスマホを渡してください。</p>
 ${GAMES.map(g=>`<div class="card"><h2>${g.name}</h2><p class="muted">${g.min}人から</p><ol>${g.rules.map(r=>`<li>${r}</li>`).join('')}</ol></div>`).join('')}
@@ -365,7 +369,7 @@ const labelRows=marks=>{const rows=[],out=[];marks.map((m,i)=>({m,i})).sort((a,b
 const meter=(pair,marks,t,cls='')=>{const LR=labelRows(marks),z=t==null?'':[[15,.25],[9,.45],[4,.7]].map(([w,o])=>`<div class="zone" style="left:${t-w}%;width:${w*2}%;opacity:${o}"></div>`).join('');
  return `<div class="meter ${cls}"><div class="ends"><span>← ${esc(pair[0])}</span><span>${esc(pair[1])} →</span></div><div class="track" style="height:${Math.max(56,LR.n*26+8)}px">${z}${marks.map((m,i)=>`<div class="mk ${m.c||''}" ${m.id?`id="${m.id}"`:''} style="left:${m.v}%;--i:${i}">${m.l?`<span style="top:${4+LR.out[i]*26}px;${m.v>75?'left:auto;right:7px':''}">${m.l}</span>`:''}</div>`).join('')}</div></div>`};
 const rulesBox=type=>{const g=GAMES.find(x=>x.id===type);return g?`<details class="rules"><summary>遊び方</summary><ol>${g.rules.map(r=>`<li>${r}</li>`).join('')}</ol></details>`:''};
-const gameImg=type=>`img/games/${type}.${type==='mem'?'svg':'png'}`;
+const gameImg=type=>`img/games/${type}.png`;
 const badge=type=>`<div class="ghead"><img src="${gameImg(type)}" alt="${GAMES.find(x=>x.id===type).name}"></div>`;
 // ゲーム開始の演出(各スマホで1回だけ)
 const intro=(g,pid)=>fx('intro',g.id+'i',`<img src="${gameImg(g.type)}" alt=""><p>スタート！</p>`)+sound('start',g.id+'s'+pid);
@@ -468,7 +472,7 @@ P.san=pid=>{const g=H.g,st=status(pid,g.ps,id=>!!g.done[id]);
  const title=pid===g.host?'あなたが出題者:自分の1〜3位':`${nm(g.host)}の1〜3位を予想`;
  if(g.done[pid])return `<h2>${title}</h2><p class="q">${esc(g.q)}</p><p>回答済み。みんなを待っています</p><button class="g" data-a="undo">やっぱり選び直す</button>${st}`;
  const s=g.sel[pid]||[];
- return `<h2>${title}</h2><p class="q">${esc(g.q)}</p>${g.o.map((o,i)=>{const r=s.indexOf(i);return `<button class="opt ${r>=0?'sel':''}" data-a="rank" data-v="${i}"><i>${r>=0?r+1:''}</i>${esc(o)}</button>`}).join('')}
+ return `<h2>${title}</h2><p class="q">${esc(g.q)}</p>${g.o.map((o,i)=>{const r=s.indexOf(i);return `<button class="opt ${r>=0?'sel':''}" data-a="rank" data-v="${i}"><i class="${r>=0?'r'+(r+1):''}">${r>=0?r+1:''}</i>${esc(o)}</button>`}).join('')}
  <p class="muted">タップした順に1位・2位・3位。もう一度タップで取り消し</p><button data-a="sanOk" ${s.length<3?'disabled':''}>決定</button>${st}`};
 A.rank=(pid,v)=>{const g=G('san',pid);if(!g||g.done[pid])return;const i=+v;if(!(i>=0&&i<7))return;const s=g.sel[pid]=g.sel[pid]||[],k=s.indexOf(i);if(k>=0)s.splice(k,1);else if(s.length<3)s.push(i)};
 A.sanOk=pid=>{const g=G('san',pid);if(!g||g.done[pid]||(g.sel[pid]||[]).length!==3)return;g.done[pid]=[...g.sel[pid]];if(g.ps.every(id=>g.done[id]))sanEnd()};
@@ -489,7 +493,7 @@ const sanEnd=()=>{const g=H.g,ans=g.done[g.host],gs=g.ps.filter(id=>id!==g.host&
 /* --- ito(自分の数字は自分のスマホにだけ表示) --- */
 I.ito=ps=>{const nums={};shuffle(range(100).map(x=>x+1)).slice(0,ps.length).forEach((n,i)=>nums[ps[i]]=n);H.g={type:'ito',ps,th:pickTopic(ITO),nums,order:shuffle(ps),phase:'play'}};
 P.ito=pid=>{const g=H.g,k=g.order.indexOf(pid),others=H.local.length&&onDevice(pid)?`<p class="muted">この端末の人の数字は、上の名前ボタンでスマホを渡して確認</p>`:'';
- return `<div class="card center itoth"><p class="muted">お題</p><p class="q">${esc(g.th.t)}</p><p class="scale"><span>1 ${esc(g.th.lo)}</span><span>100 ${esc(g.th.hi)}</span></p></div>${peek(`<p class="muted">${nm(pid)}の数字(人に見せない)</p><p class="huge">${g.nums[pid]}</p>`)}${others}
+ return `<div class="card center itoth"><p class="muted">お題</p><p class="q">${esc(g.th.t)}</p><p class="scale"><span>1 ${esc(g.th.lo)}</span><span>100 ${esc(g.th.hi)}</span></p></div>${peek(`<p class="muted">${nm(pid)}の数字(人に見せない)</p><div class="pc num">${face(g.nums[pid])}</div>`)}${others}
  <div class="card itoword"><b>自分の例え(数字は書かない)</b><div class="inrow"><input type="text" data-f="word" data-k="${g.id}-w-${esc(pid)}" maxlength="20" placeholder="例:${g.th.t.includes('動物')?'ライオン':'ゾウ'}" value="${esc((g.words||{})[pid]||'')}" aria-label="自分の例え"><button class="g" data-a="itoWord">${(g.words||{})[pid]?'変える':'出す'}</button></div><p class="muted">みんなの画面の並び順に表示される。名前を上下にドラッグ(または↑↓)して小さい順に並ぼう</p></div>
  <div class="card"><b class="edge">↑ 小さい(${esc(g.th.lo)})</b><ul class="ord">${g.order.map((id,i)=>`<li class="${id===pid?'me':''}" ${id===pid?'data-gz="drag"':''}><b>${i+1}</b><span>${nm(id)}${(g.words||{})[id]?`<em class="itow">「${esc(g.words[id])}」</em>`:'<em class="itow none">考え中…</em>'}</span>${id===pid?`<button class="g mini" data-a="mv" data-v="-1" ${k===0?'disabled':''} aria-label="上へ">↑</button><button class="g mini" data-a="mv" data-v="1" ${k===g.order.length-1?'disabled':''} aria-label="下へ">↓</button>`:''}</li>`).join('')}</ul><b class="edge">↓ 大きい(${esc(g.th.hi)})</b></div>
  <button data-a="itoCheck">全員並んだ、答え合わせ</button>`};
@@ -557,7 +561,7 @@ P.hl=pid=>{const g=H.g,s=g.st[pid],alive=g.ps.filter(id=>g.st[id].alive),solo=g.
  let roundBox='';
  if(L&&g.round){const meOut=L.miss.includes(pid),meIn=!meOut&&L.ch[pid];
   const stampT=L.all?'全員ハズレ！やり直し':meOut?'脱落…':meIn?'セーフ！':'';
-  roundBox=`${sound('card',g.id+'c'+g.round)}<div class="card center hlround"><div class="hlflip"><span class="hlc old">${CARD(L.prev)}</span><span class="arr">→</span>${fx('hlc new flip',g.id+'n'+g.round+pid,CARD(L.nx),'span')}</div><p class="hldir ${L.dir}">${DIR[L.dir]}</p>
+  roundBox=`${sound('card',g.id+'c'+g.round)}<div class="card center hlround"><div class="hlflip"><span class="hlc old">${hlFace(L.prev)}</span><span class="arr">→</span>${fx('hlc new flip',g.id+'n'+g.round+pid,hlFace(L.nx),'span')}</div><p class="hldir ${L.dir}">${DIR[L.dir]}</p>
   ${L.all?'<p class="big2">全員ハズレ！この回はやり直し</p>':L.miss.length?`<p class="hlout">脱落:${L.miss.map(id=>`<b>${nm(id)}</b>`).join(' ')}</p>`:'<p class="big2">全員セーフ！</p>'}
   ${stampT?fx('hlst '+(meOut||L.all?'drink':'win'),g.id+'st'+g.round+pid,stampT,'p'):''}</div>${sound(meOut?'lose':L.miss.length||L.all?'reveal':'win',g.id+'snd'+g.round+pid,300)}`}
  const board=solo?'':`<div class="card"><b>生き残り ${alive.length}/${g.ps.length}</b><p>${g.ps.map(id=>{const o=!g.st[id].alive;return `<span class="st ${o?'off hlx':'done'}">${o?'✕ ':''}${nm(id)}<small>${o?g.st[id].out+'回目で脱落':g.ch[id]?'選択済み':'まだ'}</small></span>`}).join('')}</p>${isHost(pid)&&alive.some(id=>!g.ch[id])?'<button class="g" data-a="force">待たずに進める(ホスト)</button>':''}</div>`;
@@ -565,7 +569,7 @@ P.hl=pid=>{const g=H.g,s=g.st[pid],alive=g.ps.filter(id=>g.st[id].alive),solo=g.
  let mine;if(!s.alive)mine=`<p class="pen">脱落(${s.out}回目)。みんなを見守ろう</p>`;
  else if(g.ch[pid])mine=`<p>選択:<b>${{h:'ハイ',l:'ロー'}[g.ch[pid]]}</b>。みんなを待っています</p><button class="g" data-a="undo">選び直す</button>`;
  else mine=`<p class="hint">カードを上にはじくとハイ、下でロー</p><div class="row"><button data-a="hlCh" data-v="h">ハイ ${hi}%</button><button data-a="hlCh" data-v="l">ロー ${lo}%</button></div>`;
- return `${roundBox}<div class="card center hlnow" ${s.alive&&!g.ch[pid]?'data-gz="swipe" data-up="[data-a=hlCh][data-v=h]" data-down="[data-a=hlCh][data-v=l]"':''}><p class="muted">${g.round?'今のカード。次はこれより上か下か':'最初のカード。次はこれより上か下か'}</p>${g.round?`<p class="huge">${CARD(g.card)}</p>`:fx('flip huge',g.id+'c0'+pid,CARD(g.card),'p')}<p>${solo?`${g.streak}連続(5連続で勝ち)`:`残り ${alive.length}人`}</p></div>${mine}<p class="muted">同じ数字はセーフ</p>${board}`};
+ return `${roundBox}<div class="card center hlnow" ${s.alive&&!g.ch[pid]?'data-gz="swipe" data-up="[data-a=hlCh][data-v=h]" data-down="[data-a=hlCh][data-v=l]"':''}><p class="muted">${g.round?'今のカード。次はこれより上か下か':'最初のカード。次はこれより上か下か'}</p>${g.round?`<div class="pc">${hlFace(g.card)}</div>`:fx('flip pc',g.id+'c0'+pid,hlFace(g.card),'div')}<p>${solo?`${g.streak}連続(5連続で勝ち)`:`残り ${alive.length}人`}</p></div>${mine}<p class="muted">同じ数字はセーフ</p>${board}`};
 A.hlCh=(pid,v)=>{const g=G('hl',pid,'play'),s=g&&g.st[pid];if(!s||!s.alive||g.ch[pid]||!['h','l'].includes(v))return;g.ch[pid]=v;if(g.ps.filter(id=>g.st[id].alive).every(id=>g.ch[id]))hlResolve()};
 F.hl=()=>{const g=H.g;g.ps.forEach(id=>{if(g.st[id].alive&&!g.ch[id])g.ch[id]=pick(['h','l'])});hlResolve()};
 const hlResolve=()=>{const g=H.g,prev=g.card,nx=1+rnd(13),alive=g.ps.filter(id=>g.st[id].alive);g.round++;
@@ -619,7 +623,7 @@ const memCur=g=>g.ps[g.ci];
 const memNext=g=>{for(let i=0;i<g.ps.length;i++){g.ci=(g.ci+1)%g.ps.length;if(pl(memCur(g))?.on)break}};
 const memScore=g=>`<table><tr><th>名前</th><th class="n">ペア</th></tr>${[...g.ps].sort((a,b)=>g.pts[b]-g.pts[a]).map(id=>`<tr><td>${nm(id)}</td><td class="n">${g.pts[id]}</td></tr>`).join('')}</table>`;
 const memEnd=g=>{const vals=g.ps.map(id=>g.pts[id]),hi=Math.max(...vals),lo=Math.min(...vals);const win=hi===lo?[]:g.ps.filter(id=>g.pts[id]===hi),lose=hi===lo?[]:g.ps.filter(id=>g.pts[id]===lo);finish(hi===lo?'引き分け！':`${win.map(nm).join('・')}の勝ち！`,memScore(g),{win,lose})};
-P.mem=pid=>{const g=H.g,cur=memCur(g),mine=pid===cur,can=mine&&g.phase==='play';return `<div class="card center"><p class="muted">残り ${4-g.taken.filter(x=>x!==null).length/2} ペア</p><p class="big2">${nm(cur)} の番</p><div class="mem-grid">${g.deck.map((v,i)=>{const taken=g.taken[i]!==null,open=g.open.includes(i);return `<button class="mem-tile ${taken?'matched':open?'face':'back'}" data-a="memFlip" data-v="${i}" ${!can||taken||open?'disabled':''} aria-label="カード${i+1}${taken?' 獲得済み':open?' 数字'+v:' 裏向き'}">${taken?'✓':open?v:'?'}</button>`}).join('')}</div><p class="mem-msg" aria-live="polite">${g.msg||'同じ数字を2枚そろえよう'}</p>${!mine?passBtn(pid,cur):''}${isHost(pid)&&g.phase==='play'&&!pl(cur)?.on?'<button class="g" data-a="force">切断中の人を飛ばす</button>':''}</div><div class="card"><b>獲得ペア</b>${memScore(g)}</div>`};
+P.mem=pid=>{const g=H.g,cur=memCur(g),mine=pid===cur,can=mine&&g.phase==='play';return `<div class="card center"><p class="muted">残り ${4-g.taken.filter(x=>x!==null).length/2} ペア</p><p class="big2">${nm(cur)} の番</p><div class="mem-grid">${g.deck.map((v,i)=>{const taken=g.taken[i]!==null,open=g.open.includes(i);return `<button class="mem-tile ${taken?'matched':open?'face':'back'}" data-a="memFlip" data-v="${i}" ${!can||taken||open?'disabled':''} aria-label="カード${i+1}${taken?' 獲得済み':open?' 数字'+v:' 裏向き'}">${taken||open?face(v,SUIT[v-1]):''}</button>`}).join('')}</div><p class="mem-msg" aria-live="polite">${g.msg||'同じ数字を2枚そろえよう'}</p>${!mine?passBtn(pid,cur):''}${isHost(pid)&&g.phase==='play'&&!pl(cur)?.on?'<button class="g" data-a="force">切断中の人を飛ばす</button>':''}</div><div class="card"><b>獲得ペア</b>${memScore(g)}</div>`};
 A.memFlip=(pid,v)=>{const g=G('mem',pid,'play');if(!g||pid!==memCur(g)||!/^[0-7]$/.test(v))return;const i=+v;if(g.taken[i]!==null||g.open.includes(i)||g.open.length>=2)return;g.open.push(i);g.n++;if(g.open.length===1){g.msg='2枚目を選んでね';return}g.phase='reveal';g.end=Date.now()+1800;g.msg=g.deck[g.open[0]]===g.deck[g.open[1]]?'ペア成立！':'残念、違う数字！'};
 const memResolve=g=>{if(g.phase!=='reveal'||g.open.length!==2)return;const [i,j]=g.open,cur=memCur(g);if(g.deck[i]===g.deck[j]){g.taken[i]=cur;g.taken[j]=cur;g.pts[cur]++;g.msg='ペア獲得！ もう一度';}else{memNext(g);g.msg='次の人の番！'}g.open=[];g.end=0;g.n++;if(g.taken.every(x=>x!==null))return memEnd(g);if(!pl(memCur(g))?.on)memNext(g);g.phase='play'};
 F.mem=()=>{const g=H.g;if(g.phase!=='play'||pl(memCur(g))?.on)return;g.open=[];g.n++;memNext(g);g.msg='次の人の番！'};
