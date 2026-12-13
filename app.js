@@ -25,7 +25,9 @@ const GAMES=[
  {id:'kc',c:'4枚目のキングで決着',name:"KING'S CUP",min:2,d:'52枚から好きなカードを引いて効果を発動。4枚目のキングで最終チャレンジ',
   rules:['52枚のトランプが黄金のカップのまわりに並ぶ。順番に好きなカードを1枚引く','A:ウェーブ 2:指名 3:自分 4:グラウンド 5:親指マスター 6:チームバトル 7:ヘブン 8:運命共同体 9:しりとり 10:山手線 J:ルールメーカー Q:質問マスター','ミッションはモノマネ・早口言葉・ジェスチャー・質問など。いつでもパスOK(飲酒は求めない)','キングが出るたびにカップにエネルギーがたまり、4枚目を引いた人が最終チャレンジ。そこで終了','CHAOSはランダムイベント付き、CUSTOMはA〜Qの効果を自分で決められる(この端末に保存)']},
  {id:'rr',c:'引き金を引け',name:'ロシアンルーレット',min:1,d:'6発中1発が当たり。順番に引き金を引く',
-  rules:['6発のうち1発だけが当たり。順番に引き金を引いていく','当たった人が負け。それ以外の全員が勝ち']}
+  rules:['6発のうち1発だけが当たり。順番に引き金を引いていく','当たった人が負け。それ以外の全員が勝ち']},
+ {id:'npc',c:'NPCに紛れて探せ',name:'NPC潜伏戦',min:1,d:'居酒屋のNPCにまぎれて、ほかのプレイヤーを見つける60秒',
+  rules:['全員が居酒屋の「NPCと同じ見た目の人」になる。NPCも同じ動きでうろうろしている','左のスティックで歩く。右の「つかまえる」で、目の前の人をつかまえる','プレイヤーをつかまえたら+100点。NPCをつかまえたら-50点で、しばらく固まる(まわりにバレる)','乾杯タイムに「乾杯」ボタンでNPCに合わせたら+50点。最後までつかまらなければ+30点','「走る」は速いけどNPCは走らないので目立つ。「乾杯／座る」で近くの席に座ってやり過ごせる','つかまったら3秒後に別の場所から復帰。60秒で終了。一番点が高い人が勝ち、一番低い人が負け','1人でもボットと練習できる(練習は勝ち負けに入らない)']}
 ];
 const SCOPES=[['lose','負けた人'],['worst','一番負けた人だけ'],['notwin','勝った人以外'],['pick','勝った人が指名'],['all','全員']];
 
@@ -101,14 +103,19 @@ const SFX={
  ...Object.fromEntries(range(12).map(i=>['kc'+(i+1),()=>{noise(.05,.1,0,4500);const f=330*Math.pow(2,i/12);tone(f,.16,'triangle',.09,.03);if(i>=10){tone(f*1.26,.2,'triangle',.07,.08);tone(f*1.5,.26,'triangle',.06,.13)}}])),
  kc13:()=>{noise(.06,.1,0,4000);[0,.11,.22].forEach((w,i)=>{tone(523*[1,1.26,1.5][i],1.2,'sine',.08,w);tone(1046*[1,1.26,1.5][i],.8,'sine',.03,w)});tone(65,.9,'sine',.3,.05)},
  kcHeart:()=>{tone(55,.16,'sine',.4);tone(48,.18,'sine',.32,.22)},
+ npHit:()=>{noise(.12,.1,0,1800);sweep(300,900,.1,'triangle',.05)},npMiss:()=>noise(.18,.05,0,900),npTick:()=>tone(520,.09,'triangle',.08),npGo:()=>{tone(784,.12,'square',.07);tone(1047,.3,'square',.07,.1)},
+ npCatch:()=>{tone(180,.14,'sawtooth',.12);coins(8,.3,.05);tone(1319,.25,'triangle',.07,.12)},npCaught:()=>{sweep(520,90,.5,'sawtooth',.09);noise(.3,.12,0,600)},
+ npWrong:()=>{tone(160,.25,'square',.09);tone(120,.3,'square',.09,.18)},npCatchFar:()=>{tone(330,.1,'triangle',.05);noise(.08,.05,0,2500)},npWrongFar:()=>tone(200,.18,'square',.04),
+ npMimic:()=>{[523,659,784].forEach((f,i)=>tone(f,.2,'triangle',.07,i*.07));coins(6,.25,.15)},npToast:()=>{[1568,2093,1760].forEach((f,i)=>tone(f,.5,'sine',.07,i*.09));noise(.05,.05,.05,6000)},
+ npDark:()=>{sweep(900,60,.8,'sawtooth',.07);noise(.5,.08,0,300)},npEnd:()=>{[784,659,523].forEach((f,i)=>tone(f,.5,'triangle',.09,i*.14));tone(262,.9,'sine',.1,.45)},
  kcGo:()=>{tone(1568,.25,'square',.09);tone(2093,.3,'square',.06,.05)},
  kcFinal:()=>{tone(40,1.2,'sine',.45);noise(.9,.25,0,150);sweep(200,2600,1.1,'sawtooth',.06,.25);[523,659,784,1047,1319,1568,2093].forEach((f,i)=>tone(f,.35,'square',.07,1.3+i*.08));[1047,1319,1568].forEach(f=>tone(f,1.4,'triangle',.06,1.9));coins(40,1.4,1.9)}
 };
-const HEAVY=new Set(['lose','bang','drink','kcFinal','kc13']);
+const HEAVY=new Set(['lose','bang','drink','kcFinal','kc13','npCatch','npCaught','npWrong']);
 const buzz=k=>{if(!dev.vib)return;const h=plug('Haptics');
  if(h&&h.impact)h.impact({style:HEAVY.has(k)?'HEAVY':'LIGHT'}).catch(()=>{});
  else if(navigator.vibrate)try{navigator.vibrate(HEAVY.has(k)?[60,40,60,40,120]:15)}catch(e){}};
-const sfx=k=>{if(dev.snd&&AC&&SFX[k])try{SFX[k]()}catch(e){}if(!['tap','tick','drum','spin','dice','kcHeart'].includes(k)&&!/^kc([1-9]|1[0-2])$/.test(k))buzz(k)};
+const sfx=k=>{if(dev.snd&&AC&&SFX[k])try{SFX[k]()}catch(e){}if(!['tap','tick','drum','spin','dice','kcHeart','npTick','npMiss','npHit','npCatchFar','npWrongFar'].includes(k)&&!/^kc([1-9]|1[0-2])$/.test(k))buzz(k)};
 let wl=null;
 const awake=async()=>{try{const K=plug('KeepAwake');if(K&&K.keepAwake){await K.keepAwake();return}
  if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}};
@@ -137,7 +144,7 @@ const show=h=>{pending=0;app.classList.remove('busy');if(h===last)return;last=h;
  const wr=$('#wr'),wm=$('#wm');if(wr&&wm)wm.style.left=wr.value+'%';
  app.querySelectorAll('[data-rem]').forEach(e=>{e.dataset.end=Date.now()+ +e.dataset.rem;e.textContent=fmt(+e.dataset.rem/1000)});
  app.querySelectorAll('.kc-go[data-go]').forEach(e=>{e.dataset.at=Date.now()+ +e.dataset.go;kcGoTick(e,true)});
- c3sync();k3sync();
+ c3sync();k3sync();npsync();
  app.querySelectorAll('.fx').forEach(e=>{const id=e.dataset.fx;if(fxSeen.has(id))e.classList.add('done');else fxSeen.add(id)});
  app.querySelectorAll('[data-sfx]').forEach(e=>{const id=e.dataset.sid;if(id&&!played.has(id)){played.add(id);const d=dev.motion==='off'?0:(+e.dataset.delay||0);if(dev.motion==='off'&&e.dataset.sfx==='drum')return;d?sfxTimers.push(setTimeout(()=>sfx(e.dataset.sfx),d)):sfx(e.dataset.sfx)}});
  if(played.size>400)played.clear();if(fxSeen.size>400)fxSeen.clear()};
@@ -246,6 +253,7 @@ const addPlayer=(id,name,adult)=>{const p=pl(id);if(p){p.name=name;p.on=true;p.a
 const onData=(cn,d)=>{if(!d||typeof d!=='object')return;cn.rx=Date.now();
  if(d.t==='hb'){cn.hb=true;if(cn.pid)hbOk.add(cn.pid);if(cn.pid&&conns.get(cn.pid)===cn&&typeof d.h==='string'&&d.h!==fh(sent.get(cn.pid)||''))sendFrame(cn.pid,cn,true);return}
  if(d.t==='need'){if(cn.pid&&conns.get(cn.pid)===cn)sendFrame(cn.pid,cn,true);return}
+ if(d.t==='np'){if(cn.pid&&conns.get(cn.pid)===cn&&NPM)NPM.hostInput(cn.pid,d);return}
  if(d.t==='hello'){if(d.v!==PROTO){try{cn.send({t:'old',v:PROTO})}catch(e){}return}
   const id=String(d.pid||'').slice(0,20),name=String(d.name||'').trim().slice(0,10)||'ゲスト',tok=typeof d.tok==='string'?d.tok:'';if(!id||onDevice(id))return;
   if(!/^[0-9a-f]{32}$/.test(tok)){try{cn.send({t:'old',v:PROTO})}catch(e){}return}
@@ -273,7 +281,7 @@ const bc=()=>{if(mode!=='host')return;syncEp();saveHost();
  if(!pl(H.seat))H.seat=H.host;
  show(H.hand&&pl(H.hand)?handScreen(H.hand):frame(H.seat));
  for(const p of H.players){if(onDevice(p.id))continue;const c=conns.get(p.id);if(c&&c.open)sendFrame(p.id,c)}};
-const HOSTONLY=new Set(['insTime','insMaster','insGo','redo','game','menu','settle','reset','mode','scope','sips','force','insGive','insVoteGo','again','next','seat','seatOk','seatNo','addLocal','kick','lock']);
+const HOSTONLY=new Set(['npcStart','npcBots','insTime','insMaster','insGo','redo','game','menu','settle','reset','mode','scope','sips','force','insGive','insVoteGo','again','next','seat','seatOk','seatNo','addLocal','kick','lock']);
 const ctxBase=()=>H.view==='settle'?'settle':!H.g?'hub':`${H.g.id}:${H.g.phase}:${H.g.round||0}:${H.g.n||0}`;
 let lastBase=null;const seenOps=new Map();
 // 受付単位(画面・ラウンド)が変わるたびに世代番号を進め、重複履歴を捨てる
@@ -309,6 +317,7 @@ const connect=()=>{if(!peer||peer.destroyed)return;
  my.on('data',d=>{if(!d||conn!==my)return;hostRx=Date.now();
   if(d.t==='hb'){hostHb=true;hbN++;if(typeof d.h==='string'&&d.h!==fh(last||''))try{my.send({t:'need'})}catch(e){}return}
   if(d.t==='ack'){outbox.delete(d.op);pending=0;app.classList.remove('busy');return}
+  if(d.t==='np'){npGuestIn(d);return}
   if(d.t==='v'&&typeof d.h==='string')show(d.h);
   else if(d.t==='full'){cleanup();lobby('満員(10人)です')}
   else if(d.t==='locked'){cleanup();lobby('この部屋は締め切られています')}
@@ -449,7 +458,8 @@ const NX={
  chin:(g,p)=>g.hs[p]?['done','確定。みんなを待っています']:g.rolling?.[p]?['wait','サイコロが転がっています…']:['act',(g.tries[p]||0)?'目なし！ もう一度振ろう':'お椀をはじいてサイコロを振る'],
  mem:(g,p)=>g.phase==='reveal'?['wait','2枚の数字を確認しよう']:p===memCur(g)?['act',g.open.length?'2枚目を選ぼう':'1枚目を選ぼう']:['wait',`${nm(memCur(g))}の番`],
  kc:(g,p)=>g.phase==='setup'?(onDevice(p)?['act','モードを選んで「ゲーム開始」']:['wait','ホストが準備しています']):g.phase==='final'?['act','最後のキング！最終チャレンジ']:g.phase==='fx'?(kcCtl(g,p,onDevice(p))?['act','カードの効果を進めよう']:['wait',`${nm(g.fx.by)}のカードの効果`]):(p===kcCur(g)||onDevice(p)?['act',`${nm(kcCur(g))}の番:好きなカードを1枚引く`]:['wait',`${nm(kcCur(g))}がカードを選んでいます`]),
- rr:(g,p)=>p===rrCur()?['act','あなたの番。引き金を右へスライド']:['wait',`${nm(rrCur())}の番`]
+ rr:(g,p)=>p===rrCur()?['act','あなたの番。引き金を右へスライド']:['wait',`${nm(rrCur())}の番`],
+ npc:(g,p)=>g.phase==='setup'?(onDevice(p)?['act','ボットの人数を決めて「スタート」']:['wait','ホストが準備しています']):['act','NPCに紛れて、ほかのプレイヤーを見つけよう']
 };
 const handScreen=id=>`<i hidden data-ctx="${ctxOf()}"></i><div class="hand"><p class="muted">スマホを渡してください</p><p class="big">${nm(id)}</p><p class="muted">本人以外は画面を見ないで</p><button data-a="seatOk">${nm(id)}です、見る</button><button class="g" data-a="seatNo">やめる</button></div>`;
 const frame=pid=>`<i hidden data-ctx="${ctxOf()}"></i>`+frame0(pid);
@@ -934,6 +944,47 @@ A.rrPull=pid=>{const g=G('rr',pid);if(!g||pid!==rrCur())return;
  g.msg=`${nm(pid)}:セーフ`;g.pos++;rrNext()};
 F.rr=()=>{H.g.msg=`${nm(rrCur())}を飛ばした`;rrNext()};
 
+
+/* --- NPC潜伏戦(リアルタイム。ゲームの中身はホスト端末の中で動き、位置は専用の通信で配る) --- */
+// 画面の中身(HTML)は部屋の状態が変わった時だけ配り、動きは npc3d の中だけで配る。ホスト:全員の位置を計算して配る/ゲスト:操作を送って受け取った位置を描く
+let NPM=null,npLoading=null,npStarting=false,npInit=null,npLast=null;
+const npLoad=()=>npLoading||(npLoading=import('./npc3d/npc3d.js').then(mod=>{NPM=mod.create({motion:()=>dev.motion,sfx:k=>sfx(k),audio:()=>dev.snd&&AC?AC:null,
+  send:(pid,msg)=>{const c=conns.get(pid);if(c&&c.open)try{c.send(msg)}catch(e){}},
+  sendHost:msg=>{if(conn&&conn.open)try{conn.send(msg)}catch(e){}},
+  canQuit:()=>mode==='host',quit:()=>{if(mode!=='host')return;if(NPM)NPM.stop();H.g=null;H.view='hub';H.hand=null;bc()},
+  onEnd:r=>npEnd(r)});return NPM}).catch(e=>{console.warn('npc3d',e);npLoading=null;toast('NPC潜伏戦の読み込みに失敗しました');return null}));
+const npGuestIn=d=>{if(d.k==='i')npInit=d;else if(d.k==='s')npLast=d;if(NPM)NPM.guestMsg(d)};
+const npsync=()=>{const m=app.querySelector('.np-mount');document.body.classList.toggle('np-play',!!m);
+ if(!m){if(NPM){NPM.sync(null);if(NPM.running&&!(mode==='host'&&H&&H.g&&H.g.type==='npc'&&H.g.phase==='play')){NPM.stop();npInit=npLast=null}}return}
+ npLoad().then(M=>{if(!M||!app.querySelector('.np-mount'))return;
+  if(mode==='guest'&&!M.running){M.guestBegin();if(npInit)M.guestMsg(npInit);if(npLast)M.guestMsg(npLast)}
+  M.sync(app.querySelector('.np-mount'),true);
+  // ホストが再読み込みした等で、動いていないのに「プレイ中」になっている時は準備画面へ戻す
+  if(mode==='host'&&!npStarting&&!M.running&&H&&H.g&&H.g.type==='npc'&&H.g.phase==='play'){H.g.phase='setup';bc()}})};
+I.npc=ps=>{const hs=ps.filter(id=>id===H.host||!onDevice(id));H.g={type:'npc',ps:hs.length?hs:ps,phase:'setup',bots:hs.length<=1?3:Math.max(0,4-hs.length),n:0,res:null}};
+const NPBOT=['ボット1','ボット2','ボット3','ボット4','ボット5','ボット6','ボット7','ボット8','ボット9'];
+A.npcBots=(pid,v,f,hd)=>{const g=G('npc',pid,'setup');if(!g||!hd)return;g.bots=Math.max(0,Math.min(Math.max(0,10-g.ps.length),+v|0))};
+A.npcStart=(pid,v,f,hd)=>{const g=G('npc',pid,'setup');if(!g||!hd||npStarting)return;
+ npStarting=true;g.phase='play';g.n++;g.t0=Date.now();bc();
+ const humans=g.ps.map(id=>({id,bot:false}));
+ npLoad().then(M=>{if(!M||!H||H.g!==g||g.phase!=='play'){npStarting=false;return}
+  const bots=range(g.bots).map(i=>({id:'bot'+(i+1),bot:true,skill:.4+Math.random()*.3}));
+  M.hostStart({players:[...humans,...bots],myPid:H.host,guests:g.ps.filter(id=>id!==H.host&&conns.has(id)),seed:(Math.random()*4294967296)>>>0});npStarting=false;npsync()})
+  .catch(()=>{npStarting=false;if(H&&H.g===g){g.phase='setup';bc()}})};
+const npEnd=r=>{const g=H&&H.g;if(!g||g.type!=='npc'||g.phase!=='play')return;npStarting=false;
+ const name=id=>String(id).startsWith('bot')?NPBOT[(+String(id).slice(3)||1)-1]||'ボット':nm(id),hum=r.filter(x=>!x.bot&&g.ps.includes(x.id)),all=r;
+ const top=hum.length?Math.max(...hum.map(x=>x.score)):0,low=hum.length?Math.min(...hum.map(x=>x.score)):0;
+ const practice=hum.length<2,win=practice||top===low?[]:hum.filter(x=>x.score===top).map(x=>x.id),lose=practice||top===low?[]:hum.filter(x=>x.score===low).map(x=>x.id);
+ const tbl=`<table><tr><th>順位</th><th>名前</th><th class="n">得点</th><th class="n">つかまえた</th><th class="n">まちがい</th></tr>${all.map((x,i)=>`<tr><td>${i+1}</td><td>${name(x.id)}</td><td class="n">${x.score}</td><td class="n">${x.hits}</td><td class="n">${x.wrongs}</td></tr>`).join('')}</table>`;
+ const best=all[0],title=practice?'練習おわり':win.length?`${win.map(nm).join('・')}の勝ち！`:'引き分け';
+ finish(title,`<p>${best?`最高得点:${name(best.id)}(${best.score}点)`:''}</p>${tbl}${practice?'<p class="muted">ボットとの練習は勝ち負けに入りません</p>':''}`,{win,lose});
+ bc()};
+P.npc=pid=>{const g=H.g;
+ if(g.phase==='setup'){const hs=onDevice(pid),max=Math.max(0,10-g.ps.length);
+  return `<div class="card"><b>居酒屋のNPCにまぎれろ</b><p>全員が「NPCそっくりの人」になって、60秒間ほかのプレイヤーを探してつかまえます。</p><p class="muted">人は${g.ps.length}人。NPCは自動で何十人かが店内にいます。${g.ps.length<2?'1人のときはボットと練習できます(練習は勝ち負けに入りません)。':''}</p></div>
+  ${hs?`<div class="card"><b>ボットの人数</b><div class="row wrap3">${range(Math.min(7,max+1)).map(n=>`<button class="g ${g.bots===n?'on':''}" data-a="npcBots" data-v="${n}">${n}人</button>`).join('')}</div><p class="muted">ボットはプレイヤーのふりをしてNPCに紛れます。遊ぶ人が少ないときに</p></div><button class="nextbig" data-a="npcStart">スタート</button>`:'<p class="muted">ホストが「スタート」を押すのを待っています</p>'}`}
+ return `<div class="np-mount" data-np="1"></div><div class="card center"><p class="muted">ゲーム画面を読み込み中…</p></div>`};
+window.__nomigeNP=()=>NPM&&NPM.info();
 /* ================= 起動 ================= */
 if('serviceWorker' in navigator&&/^https:$/.test(location.protocol)&&!native())navigator.serviceWorker.register('sw.js').catch(()=>{});
 const saved=ls.get('nm-host');

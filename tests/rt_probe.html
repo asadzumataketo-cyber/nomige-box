@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><script src="../vendor/supabase.js"></script><script src="../vendor/sbpeer.js"></script>
+<script>
+// 位置同期の負荷テスト: ホスト1+ゲストN。ゲストは入力を、ホストは全員の状態を hz 回/秒で送り、往復の遅れと取りこぼしを測る
+window.run=async(N,hz,secs,bytes)=>{
+ const id='rtprobe-'+Math.random().toString(36).slice(2,9);
+ const host=new Peer(id);await new Promise((r,j)=>{host.on('open',r);host.on('error',j)});
+ const cons=[];host.on('connection',c=>{c.on('data',d=>{c.last=d;c.rxN=(c.rxN||0)+1;c.lastSeq=d.q})});
+ const gs=[];
+ for(let i=0;i<N;i++){const p=new Peer();await new Promise(r=>p.on('open',r));const c=p.connect(id);await new Promise((r,j)=>{c.on('open',r);c.on('error',j);setTimeout(()=>j('conn timeout'),20000)});const g={c,rtt:[],got:0,seq:0,max:0};c.on('data',d=>{g.got++;if(d.e!=null&&d.e===g.seq-1||d.e!=null){const r=performance.now()-d.ts;if(r>=0&&r<10000)g.rtt.push(r)}});gs.push(g)}
+ await new Promise(r=>setTimeout(r,500));
+ const pad='x'.repeat(bytes);const t0=performance.now();let hostSent=0;
+ const gi=setInterval(()=>{gs.forEach(g=>{g.seq++;g.c.send({q:g.seq,ts:performance.now(),x:Math.random(),y:Math.random()})})},1000/hz);
+ const hi=setInterval(()=>{const conns=host._conns.filter(c=>c.open);conns.forEach(c=>{if(c.last){c.send({e:c.last.q,ts:c.last.ts,s:pad});hostSent++}})},1000/hz);
+ await new Promise(r=>setTimeout(r,secs*1000));clearInterval(gi);clearInterval(hi);await new Promise(r=>setTimeout(r,1500));
+ const pct=(a,p)=>{if(!a.length)return null;a=[...a].sort((x,y)=>x-y);return Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))])};
+ const up=gs.reduce((s,g)=>s+g.seq,0),upGot=host._conns.reduce((s,c)=>s+(c.rxN||0),0),dn=gs.reduce((s,g)=>s+g.got,0);
+ const out={N,hz,secs,bytes,上り送信:up,上り到着:upGot,下り送信:hostSent,下り到着:dn,上り取りこぼし:+(1-upGot/up).toFixed(3),下り取りこぼし:+(1-dn/Math.max(1,hostSent)).toFixed(3),往復ms:{p50:pct(gs.flatMap(g=>g.rtt),.5),p90:pct(gs.flatMap(g=>g.rtt),.9),p99:pct(gs.flatMap(g=>g.rtt),.99)}};
+ try{gs.forEach(g=>g.c.close());host.destroy()}catch(e){}
+ return out};
+</script>
