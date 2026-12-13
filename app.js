@@ -166,7 +166,7 @@ const k3sync=()=>{const m=app.querySelector('.kc3-mount'),ok=dev.motion!=='off'&
   onIdle:()=>{const c=K3;K3=null;try{c&&c.dispose()}catch(e){}}}))
  .then(c=>{K3=c;k3Loading=false;const m2=app.querySelector('.kc3-mount');if(!K3.sync(m2,dev.motion!=='off'&&!k3Fail))k3off()})
  .catch(e=>{console.warn('kc3d',e);k3Fail=true;k3Loading=false})};
-window.__nomigeK3=()=>K3&&K3.info();
+window.__nomigeK3=()=>K3&&K3.info();window.__nomigeK3freeze=ms=>K3&&K3.freeze(ms);
 window.__nomigeC3=()=>C3&&C3.info();window.__nomigeC3freeze=t=>C3&&C3.freeze(t);
 // KING'S CUP:ヘブンのGOサイン(各端末の時計で出す)と、キング3枚目からの心拍
 const kcGoTick=(e,first)=>{if(e.classList.contains('go'))return;const late=Date.now()-(+e.dataset.at);if(late<0)return;e.classList.add('go');e.innerHTML='<b>GO!</b>';if(!first||late<800){sfx('kcGo')}};
@@ -850,18 +850,20 @@ const kcFxPanel=(g,pid)=>{const fx=g.fx,can=kcCtl(g,pid,onDevice(pid)),c=g.cur,n
  <p class="kc-eff">${fx.chaos?`<span class="kc-chaos">CHAOS</span> `:''}${c?`${kcName(c.id)} `:''}<b>${title}</b></p>${fx.k in KC_DESC?`<p class="muted kc-desc">${KC_DESC[fx.k]}</p>`:''}
  ${kcFxBody(g,pid,can)}${kcMissionBox(g,can)}
  ${can?(nxt?'<button class="nextbig" data-a="kcNext">次へ</button>':'<button class="g mini kc-skip" data-a="kcNext" data-v="skip" data-confirm="この効果を飛ばして次の人へ進みますか？">飛ばす</button>'):''}${!can?`<p class="muted">${nm(fx.by)}が進めています</p>`:''}</div>`};
+// カードの効果一覧(A〜K。CUSTOMの割り当ても反映)
+const kcRef=(g,open)=>`<details class="kc-ref" ${open?'open':''}><summary>カードの効果一覧(A〜K)</summary><ul>${range(13).map(i=>{const r=i+1,e=kcEffOf(g,r);return `<li><b>${CARD(r)}</b><span><em>${e==='king'?'キングスカップ':KC_EFF[e]}</em>${e==='king'?'1〜3枚目でカップにエネルギーがたまる。4枚目を引いた人が最終チャレンジ→終了':KC_DESC[e]}</span></li>`}).join('')}</ul></details>`;
 const kcStatus=(g,pid)=>{const pair=g.pairs.map(p=>`${nm(p[0])}&${nm(p[1])}`).join('、');
  return `<div class="card kc-status">
  <div class="kc-rules"><b>特殊ルール</b>${g.rules.length?g.rules.map((r,i)=>`<span class="kc-rule">${esc(r)}<button class="mini g" data-a="kcRuleOff" data-v="${i}" aria-label="ルール「${esc(r)}」を解除">×</button></span>`).join(''):'<span class="muted">なし(Jで追加)</span>'}</div>
  <div class="kc-powers"><span>親指マスター:<b>${g.thumb?nm(g.thumb):'—'}</b>${g.thumb&&g.phase==='pick'&&(onDevice(pid)||pid===g.thumb)?'<button class="g mini" data-a="kcPower" data-v="thumb">親指発動</button>':''}</span>
  <span>質問マスター:<b>${g.qm?nm(g.qm):'—'}</b>${g.qm&&g.phase==='pick'&&(onDevice(pid)||pid===g.qm)?'<button class="g mini" data-a="kcPower" data-v="qm">答えた人がいる</button>':''}</span>
  <span>運命共同体:<b>${pair||'—'}</b></span><span>順番:<b>${g.dir>0?'時計回り':'逆回り'}</b></span></div>
- <div class="kc-hist"><b>カード履歴(${g.hist.length}枚)</b><div>${g.hist.slice(-12).reverse().map(x=>`<span class="kc-mini${[1,2].includes(kcSuitI(x.id))?' red':''}" title="${nm(x.by)}">${kcName(x.id)}</span>`).join('')||'<span class="muted">まだなし</span>'}</div></div></div>`};
+ <div class="kc-hist"><b>カード履歴(${g.hist.length}枚)</b><div>${g.hist.slice(-12).reverse().map(x=>`<span class="kc-mini${[1,2].includes(kcSuitI(x.id))?' red':''}" title="${nm(x.by)}">${kcName(x.id)}</span>`).join('')||'<span class="muted">まだなし</span>'}</div></div>${kcRef(g,g.turn<1&&g.phase==='pick')}</div>`};
 const kcSetup=(g,pid)=>{const hd=onDevice(pid);
  if(!hd)return `<div class="card center"><p class="big2">ホストがモードを選んでいます</p><p>${KC_MODES[g.mode][0]}:${KC_MODES[g.mode][1]}</p></div>`;
  return `<div class="card kc-setup"><b>モード</b><div class="kc-modes">${Object.entries(KC_MODES).map(([k,[n,d]])=>`<button class="g ${g.mode===k?'on':''}" data-a="kcMode" data-v="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
  ${g.mode==='custom'?`<b>カードの効果(Kは変更不可)</b><div class="kc-cust">${range(12).map(i=>{const r=i+1;return `<label><span>${CARD(r)}</span><select data-kccust="${r}" aria-label="${CARD(r)}の効果">${Object.entries(KC_EFF).map(([k,n])=>`<option value="${k}" ${g.custom[r]===k?'selected':''}>${n}</option>`).join('')}</select></label>`}).join('')}<label><span>K</span><select disabled><option>キングスカップ</option></select></label></div><button class="g mini" data-a="kcCustReset">基本に戻す</button>`:''}
- <p class="muted">飲酒は自由。どのミッションもパスOK。危険なこと・一気飲みはなし</p></div><button class="nextbig" data-a="kcStart">ゲーム開始</button>`};
+ <p class="muted">飲酒は自由。どのミッションもパスOK。危険なこと・一気飲みはなし</p>${kcRef(g,true)}</div><button class="nextbig" data-a="kcStart">ゲーム開始</button>`};
 P.kc=pid=>{const g=H.g;if(g.phase==='setup')return kcSetup(g,pid);
  const cur=kcCur(g),left=52-g.drawn.filter(Boolean).length,can=g.phase==='pick'&&(pid===cur||onDevice(pid));
  const danger=g.kings>=3?' danger':'';

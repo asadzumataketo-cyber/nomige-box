@@ -610,10 +610,18 @@ html[data-motion=off] .kc-stage.danger{animation:none}
 html[data-motion=off] .kc-final{display:none}
 @media (max-width:340px){.kc-hud b{font-size:18px}.kc-rules-pick{grid-template-columns:1fr}}
 .kc3 .kc-drawn{display:none}
-.kc3 .kc-final{animation-delay:1.7s,0s;background:transparent;animation:kcFin3 3.4s 1.6s ease both}
+.kc3 .kc-final{background:radial-gradient(circle,transparent 40%,rgba(0,0,0,.55));animation:kcFin3 3.4s 3.4s ease both}
+.kc3 .kc-final-name{animation-delay:3.6s}.kc3 .kc-final-t{animation-delay:3.8s}
 .kc3 .kc-final .kc-final-card{display:none}
 @keyframes kcFin3{0%{opacity:0;visibility:visible}10%{opacity:1}85%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 .kc-cup2d::after{box-shadow:none}
 .kc-cup2d{background:radial-gradient(ellipse 34px 8px at 50% 106px,#C99335 0 95%,transparent 100%)}
 .kc-hud .kc-crowns i{font-style:normal;font-size:19px;color:#F2C14A;text-shadow:0 0 8px rgba(242,193,74,.7)}
 .kc-hud .kc-crowns i.gone{color:#3D3424;text-shadow:none}
+.kc-ref{margin-top:6px;border-top:1px dashed var(--line);padding-top:4px}
+.kc-ref summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--red-deep)}
+.kc-ref ul{list-style:none;margin:0;padding:0}
+.kc-ref li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);line-height:1.45}
+.kc-ref li>b{flex:none;width:34px;height:46px;display:grid;place-items:center;border-radius:6px;background:var(--paper);border:1.5px solid var(--gold);font:400 20px var(--hand);color:var(--suit-black)}
+.kc-ref li em{display:block;font-style:normal;font-weight:900;color:var(--cocoa)}
+.kc-ref li span{font-size:13px;color:var(--cocoa-soft)}

@@ -108,7 +108,7 @@ class KC3 {
     const a = slot / 52 * Math.PI * 2 + this.rot, x = Math.sin(a) * R, z = Math.cos(a) * R;
     return { p: new Vector3(x, 0.02 + (slot % 2) * 0.004 + (lift || 0), z), q: new Quaternion().setFromEuler(new Euler(0, a, 0)) };
   }
-  pilePose(k) { return { p: new Vector3(4.9 + (k % 3) * 0.02, 0.03 + k * 0.012, 6.7 - (k % 2) * 0.03), q: new Quaternion().setFromEuler(new Euler(Math.PI, 0.5 + ((k * 37) % 11 - 5) * 0.04, 0)) }; }
+  pilePose(k) { return { p: new Vector3(2.85 + (k % 3) * 0.02, 0.03 + k * 0.012, 2.55 - (k % 2) * 0.03), q: new Quaternion().setFromEuler(new Euler(Math.PI, 0.5 + ((k * 37) % 11 - 5) * 0.04, 0)) }; }
   layout(now) {
     const st = this.st; if (!st) return;
     let k = 0;
@@ -163,14 +163,15 @@ class KC3 {
     if (this.canvas.parentNode !== mount) mount.appendChild(this.canvas);
     stage && stage.classList.add('k3-on'); document.body.classList.add('kc3');
     const fresh = st.key !== this.key;
-    if (fresh) { this.key = st.key; this.lastN = null; this.pileN = 0; this.sel = -1; this.rot = 0; this.anim = null; this.finalDone = false; this.cards.forEach(m => { m.userData.state = 'ring'; m.userData.faceSet = false; if (m.userData.faceM.map) { m.userData.faceM.map.dispose(); m.userData.faceM.map = null; } }); this.energy = 0; }
+    if (fresh) { this.key = st.key; this.lastN = undefined; this.pileN = 0; this.sel = -1; this.rot = 0; this.anim = null; this.finalDone = false; this.cards.forEach(m => { m.userData.state = 'ring'; m.userData.faceSet = false; if (m.userData.faceM.map) { m.userData.faceM.map.dispose(); m.userData.faceM.map = null; } }); this.energy = 0; }
     const prevK = this.st ? this.st.kings : 0; this.st = st; this.energyTo = st.kings / 4;
     // 新しく引かれたカード → 引く演出
     if (st.cur && st.cur[1] !== this.lastN) {
-      const [id, n] = st.cur; const first = this.lastN === null; this.lastN = n;
+      const [id, n] = st.cur; const first = this.lastN === undefined; this.lastN = n;
       if (!first && this.cards[id].userData.state === 'ring' && this.o.motion() !== 'off') this.startDraw(id, st.kings > prevK);
       else if (st.kings > prevK && !first) this.kingFx(st.kings);
     }
+    if (!st.cur && this.lastN === undefined) this.lastN = null;  // まだ1枚も引かれていない
     if (this.sel >= 0 && (st.drawn[st.ring[this.sel]] === '1')) this.sel = -1;
     if (this.canPick() && this.sel < 0) { this.sel = this.nearestFront(); this.syncBtn(); } else this.syncBtn();
     if (st.ph === 'final' && !this.finalDone) { this.finalDone = true; if (!this.anim) this.finalFx(); else this.pendingFinal = true; }
@@ -187,6 +188,7 @@ class KC3 {
   kick() { if (!this.raf && !this.dead) this.raf = requestAnimationFrame(t => this.frame(t)); }
   frame(now) {
     this.raf = 0; if (this.dead || !this.st || !this.canvas.parentNode) return;
+    if (this.fz != null) { const base = this.anim ? this.anim.t0 : this.final ? this.final.t0 : null; if (base != null) now = base + this.fz; }
     const dt = Math.min(0.05, (now - (this.lastT || now)) / 1000); this.lastT = now; let busy = false;
     // 輪の回転(スワイプの惰性 → 一番手前のカードに吸い付く)
     if (this.coast) { this.rot += this.rotV; this.rotV *= 0.9; busy = true; if (Math.abs(this.rotV) < 0.002) { this.coast = false; this.select(this.nearestFront()); } }
@@ -197,16 +199,16 @@ class KC3 {
     const asp = this.cam.aspect || 1, k = Math.max(1, 0.95 / asp);
     let cp = new Vector3(0, 15.2 * k, 11.2 * k), cl = new Vector3(0, 0, 1.25);
     // 引く演出:持ち上げる → カメラの手前へ → 裏から表へ回す → 捨て札へ
-    const A = this.anim;
+    const A = this.anim; if (A && this.fz == null) { /* 実時間 */ }
     if (A) {
       busy = true; const m = this.cards[A.id], t = (now - A.t0) / 1000, D = A.dur;
-      const front = cp.clone().lerp(cl, 0.62).add(new Vector3(0, -0.4, 0)); const look = new Quaternion().setFromRotationMatrix(this.cam.matrixWorld);
-      const faceUp = look.clone().multiply(new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0))); // 表面(-Y)をカメラへ
+      const front = cp.clone().lerp(cl, 0.24); /* カメラから1/4ほどの距離(画面に大きく出る) */ const look = new Quaternion().setFromRotationMatrix(this.cam.matrixWorld);
+      const faceUp = look.clone().multiply(new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0))); // 表面(-Y)をカメラへ
       const pile = this.pilePose(this.pileN);
       const t1 = 0.22, t2 = 0.62, t3 = D - 0.45;
       if (t < t1) { const e = ease(t / t1); m.position.copy(A.from.p).add(new Vector3(0, e * 0.9, 0)); m.quaternion.copy(A.from.q); }
       else if (t < t2) { const e = ease((t - t1) / (t2 - t1)); m.position.copy(A.from.p).add(new Vector3(0, 0.9, 0)).lerp(front, e);
-        const back = look.clone().multiply(new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0))); m.quaternion.copy(A.from.q).slerp(back, Math.min(1, e * 1.4)); if (e > 0.5) m.quaternion.slerp(faceUp, (e - 0.5) * 2); }
+        const back = look.clone().multiply(new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0))); m.quaternion.copy(A.from.q).slerp(back, Math.min(1, e * 1.4)); if (e > 0.5) m.quaternion.slerp(faceUp, (e - 0.5) * 2); }
       else if (t < t3) { m.position.copy(front); m.quaternion.copy(faceUp); const w = Math.sin((t - t2) * 5) * 0.03; m.position.y += w; if (A.king && !A.kfx) { A.kfx = true; this.kingFx(this.st.kings); } }
       else if (t < D) { const e = ease((t - t3) / (D - t3)); m.position.copy(front).lerp(pile.p, e); m.quaternion.copy(faceUp).slerp(pile.q, e); }
       else { m.userData.state = 'pile'; m.userData.pk = this.pileN++; this.anim = null; if (this.pendingFinal) { this.pendingFinal = false; this.finalFx(); } }
@@ -225,9 +227,9 @@ class KC3 {
     // 4枚目:暗転 → カップへズーム → 強い発光 → 金の粒が吹き上がる
     let exp = 1, F = this.final;
     if (F) { const t = (now - F.t0) / 1000; busy = t < 6;
-      exp = t < 0.15 ? 1 - t / 0.15 : t < 0.55 ? 0.03 : Math.min(1.25, 0.03 + (t - 0.55) * 1.4);
-      const z = ease(clamp((t - 0.5) / 1.6, 0, 1)); cp.lerp(new Vector3(0, 6.4, 5.2), z * 0.85); cl.lerp(new Vector3(0, 2.2, 0), z);
-      this.glow.material.opacity = Math.min(1, 0.4 + z); this.glow.scale.setScalar(5 + z * 6 + Math.sin(t * 6) * 0.4); this.inner.intensity = 30 + z * 60; this.liq.material.emissiveIntensity = 3 + z * 4;
+      exp = t < 0.15 ? 1 - t / 0.15 : t < 0.55 ? 0.03 : Math.min(1.02, 0.03 + (t - 0.55) * 1.2);
+      const z = ease(clamp((t - 0.5) / 1.6, 0, 1)); cp.lerp(new Vector3(0, 8.2, 7.2), z * 0.7); cl.lerp(new Vector3(0, 2.2, 0), z);
+      this.glow.material.opacity = Math.min(0.85, 0.35 + z * 0.6); this.glow.scale.setScalar(5 + z * 3 + Math.sin(t * 6) * 0.3); this.inner.intensity = 14 + z * 22; this.liq.material.emissiveIntensity = 2.4 + z * 1.6;
       this.cupG.rotation.y = z * Math.PI * 0.6; }
     this.r.toneMappingExposure = exp;
     // 粒
@@ -246,7 +248,8 @@ class KC3 {
     // 選んだカードは少し揺れる・粒は漂う → ふだんは毎秒20コマに抑える
     if (busy) this.kick(); else { clearTimeout(this.idleT); this.idleT = setTimeout(() => this.kick(), 50); }
   }
-  info() { return { sel: this.sel, selId: this.sel >= 0 && this.st ? this.st.ring[this.sel] : null, anim: !!this.anim, final: !!this.final, kings: this.st && this.st.kings }; }
+  freeze(ms) { this.fz = ms; this.kick(); }  // テスト用:演出の途中の静止画
+  info() { const A = this.anim, m = A && this.cards[A.id]; return { cam: this.cam.position.toArray().map(v => +v.toFixed(2)), card: m ? m.position.toArray().map(v => +v.toFixed(2)) : null, sel: this.sel, selId: this.sel >= 0 && this.st ? this.st.ring[this.sel] : null, anim: !!this.anim, final: !!this.final, kings: this.st && this.st.kings }; }
   dispose() {
     this.dead = true; cancelAnimationFrame(this.raf); clearTimeout(this.idleT); clearTimeout(this.disposeT); document.body.classList.remove('kc3');
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const mm = o.material; (Array.isArray(mm) ? mm : mm ? [mm] : []).forEach(x => { x.map && x.map.dispose(); x.dispose(); }); });
