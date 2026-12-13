@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><script src="../vendor/supabase.js"></script>
+<script>
+// 通信サーバーの診断:presence(在席)と broadcast(送信)が届くか
+const U='https://ybotqkapbsfkkrlibkyh.supabase.co',K='sb_publishable_YSSWOpuQNVV9-xXUHf8-bw_LpA8jzws';
+const log=(...a)=>{console.log('[probe]',...a)};
+window.run=async(topic)=>{
+ const mk=()=>supabase.createClient(U,K,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'p'+Math.random()}});
+ const a=mk(),b=mk();
+ const ca=a.channel(topic,{config:{presence:{key:'A'}}}),cb=b.channel(topic,{config:{presence:{key:'B'}}});
+ let got=[];
+ cb.on('broadcast',{event:'x'},m=>{got.push(m.payload);log('B got',JSON.stringify(m.payload))});
+ ca.on('presence',{event:'sync'},()=>log('A sync',JSON.stringify(Object.keys(ca.presenceState()))));
+ cb.on('presence',{event:'sync'},()=>log('B sync',JSON.stringify(Object.keys(cb.presenceState()))));
+ await new Promise(r=>ca.subscribe(s=>{log('A',s);if(s==='SUBSCRIBED')r()}));
+ log('A track',JSON.stringify(await ca.track({host:true})));
+ await new Promise(r=>cb.subscribe(s=>{log('B',s);if(s==='SUBSCRIBED')r()}));
+ await new Promise(r=>setTimeout(r,3000));
+ log('B sees',JSON.stringify(Object.keys(cb.presenceState())));
+ log('A send',JSON.stringify(await ca.send({type:'broadcast',event:'x',payload:{n:1}})));
+ await new Promise(r=>setTimeout(r,2000));
+ return {bSees:Object.keys(cb.presenceState()),aSees:Object.keys(ca.presenceState()),got};
+};
+</script>
