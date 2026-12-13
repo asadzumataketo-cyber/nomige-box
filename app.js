@@ -204,18 +204,21 @@ const startHost=(c,resume,offline)=>{cleanup();mode='host';code=offline?null:c;
  peer=new Peer(roomId(c),PEER_OPT);
  peer.on('open',()=>{tries=0;net('');if(/^https?:$/.test(location.protocol))history.replaceState(null,'','?r='+encodeURIComponent(c));bc()});
  peer.on('connection',cn=>{cn.on('data',d=>onData(cn,d));cn.on('close',()=>drop(cn));cn.on('error',()=>drop(cn))});
- peer.on('disconnected',()=>{net('接続が切れた。再接続中…');setTimeout(()=>{try{peer&&!peer.destroyed&&peer.reconnect()}catch(e){}},1500)});
+ peer.on('disconnected',()=>net('通信サーバーとの接続が切れた。再接続中…'));
+ peer.on('reconnected',()=>{net('');sent.clear();bc()});
  peer.on('error',e=>{
   if(e.type==='unavailable-id'){if(resume&&tries++<5){net('部屋を復元中…');setTimeout(()=>startHost(c,true,false),3000)}else{tries=0;H=null;startGuest(c,false)}}
   else if(e.type==='peer-unavailable'){}
-  else net('通信エラー('+e.type+')。再接続を試しています')});
+  else{net('通信エラー。部屋を作り直しています…');clearTimeout(rt);rt=setTimeout(()=>{rt=null;if(mode==='host'&&code===c)startHost(c,true,false)},3000)}});
 };
 const pl=id=>H.players.find(p=>p.id===id);
 const onDevice=id=>id===H.host||H.local.includes(id);
 const addPlayer=(id,name,adult)=>{const p=pl(id);if(p){p.name=name;p.on=true;p.adult=!!adult;return true}
  if(H.players.length>=10){const off=H.players.findIndex(x=>!x.on&&!onDevice(x.id)&&!(H.g&&H.g.ps.includes(x.id)));if(off<0)return false;H.players.splice(off,1)}
  H.players.push({id,name,w:0,l:0,pen:0,on:true,adult:!!adult});return true};
-const onData=(cn,d)=>{if(!d||typeof d!=='object')return;
+const onData=(cn,d)=>{if(!d||typeof d!=='object')return;cn.rx=Date.now();
+ if(d.t==='hb'){cn.hb=true;if(cn.pid)hbOk.add(cn.pid);if(cn.pid&&conns.get(cn.pid)===cn&&typeof d.h==='string'&&d.h!==fh(sent.get(cn.pid)||''))sendFrame(cn.pid,cn,true);return}
+ if(d.t==='need'){if(cn.pid&&conns.get(cn.pid)===cn)sendFrame(cn.pid,cn,true);return}
  if(d.t==='hello'){if(d.v!==PROTO){try{cn.send({t:'old',v:PROTO})}catch(e){}return}
   const id=String(d.pid||'').slice(0,20),name=String(d.name||'').trim().slice(0,10)||'ゲスト',tok=typeof d.tok==='string'?d.tok:'';if(!id||onDevice(id))return;
   if(!/^[0-9a-f]{32}$/.test(tok)){try{cn.send({t:'old',v:PROTO})}catch(e){}return}
@@ -223,14 +226,26 @@ const onData=(cn,d)=>{if(!d||typeof d!=='object')return;
   if((H.banned||[]).includes(id)||(H.locked&&!pl(id))){try{cn.send({t:(H.banned||[]).includes(id)?'kicked':'locked'})}catch(e){}return}
   if(!addPlayer(id,name,d.adult===true)){try{cn.send({t:'full'})}catch(e){}return}
   if(!known)pl(id).tok=tok;
-  cn.pid=id;const old=conns.get(id);conns.set(id,cn);if(old&&old!==cn)try{old.close()}catch(e){}bc()}
- else if(d.t==='act'&&cn.pid&&conns.get(cn.pid)===cn)doAct(cn.pid,d.a,d.v,d.f,false,d.ctx,d.op)};
-const drop=cn=>{if(cn.pid&&conns.get(cn.pid)===cn){conns.delete(cn.pid);const p=pl(cn.pid);if(p)p.on=false;bc()}};
+  cn.pid=id;sent.delete(id);if(hbOk.has(id))cn.hb=true;const old=conns.get(id);conns.set(id,cn);if(old&&old!==cn)try{old.close()}catch(e){}bc()}
+ else if(d.t==='act'&&cn.pid&&conns.get(cn.pid)===cn){doAct(cn.pid,d.a,d.v,d.f,false,d.ctx,d.op);try{cn.send({t:'ack',op:String(d.op||'').slice(0,80)})}catch(e){}}};
+const drop=cn=>{if(cn.pid&&conns.get(cn.pid)===cn){conns.delete(cn.pid);sent.delete(cn.pid);const p=pl(cn.pid);if(p)p.on=false;bc()}};
+// 心拍:4秒ごとに互いに送る。新しい版の相手から20秒ほどなにも届かなければ切れたとみなす(スマホが寝ていた後は猶予)
+let hbTick=Date.now(),hbN=0;const hbOk=new Set();
+setInterval(()=>{const now=Date.now(),slept=now-hbTick>9000;hbTick=now;
+ if(mode==='host'){for(const [id,c] of conns){if(!c.open)continue;if(slept||!c.rx)c.rx=now;
+   if(c.hb&&now-c.rx>22000){try{c.close()}catch(e){}drop(c);continue}
+   try{c.send({t:'hb',h:fh(sent.get(id)||'')});hbN++}catch(e){if(window.__sbdbg)console.log('[sb] hb err',e&&e.message)}}}
+ else if(mode==='guest'){if(slept)hostRx=now;
+  if(conn&&conn.open){try{conn.send({t:'hb',h:fh(last||'')})}catch(e){}if(hostHb&&now-hostRx>20000){const c=conn;try{c.close()}catch(e){}if(conn===c)retry(true)}}}
+ flushOut()},4000);
 const saveHost=()=>ls.set('nm-host',{code,H});
+// 通信の安定化:同じ画面は送り直さない(新しい版の参加者だけ。古い版には毎回送る)
+const sent=new Map(),fh=x=>{let h=2166136261;for(let i=0;i<x.length;i++){h^=x.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
+const sendFrame=(id,c,force)=>{const f=frame(id);if(!force&&c.hb&&sent.get(id)===f)return;sent.set(id,f);try{c.send({t:'v',h:f})}catch(e){}};
 const bc=()=>{if(mode!=='host')return;syncEp();saveHost();
  if(!pl(H.seat))H.seat=H.host;
  show(H.hand&&pl(H.hand)?handScreen(H.hand):frame(H.seat));
- for(const p of H.players){if(onDevice(p.id))continue;const c=conns.get(p.id);if(c&&c.open)try{c.send({t:'v',h:frame(p.id)})}catch(e){}}};
+ for(const p of H.players){if(onDevice(p.id))continue;const c=conns.get(p.id);if(c&&c.open)sendFrame(p.id,c)}};
 const HOSTONLY=new Set(['insTime','insMaster','insGo','redo','game','menu','settle','reset','mode','scope','sips','force','insGive','insVoteGo','again','next','seat','seatOk','seatNo','addLocal','kick','lock']);
 const ctxBase=()=>H.view==='settle'?'settle':!H.g?'hub':`${H.g.id}:${H.g.phase}:${H.g.round||0}:${H.g.n||0}`;
 let lastBase=null;const seenOps=new Map();
@@ -250,27 +265,46 @@ const PEER_OPT={config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:
  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};
 let stageT=0;
 const stage=(msg,hint)=>{const e=$('#stage');if(e)e.textContent=msg;clearTimeout(stageT);if(hint)stageT=setTimeout(()=>{const h=$('#stageHint');if(h&&mode==='guest'&&!ever)h.hidden=false},hint)};
-const startGuest=(c,auto)=>{cleanup();mode='guest';code=c;ever=false;net('接続中…');
+const startGuest=(c,auto)=>{cleanup();mode='guest';code=c;ever=false;hostHb=false;net('接続中…');
  show(`<p>合言葉「${esc(c)}」の部屋を探しています…</p><p class="hint" id="stage">通信サーバーに接続中…(1/2)</p><div class="card" id="stageHint" hidden><b>つながらないとき</b><p>・ホストのスマホでアプリを開いたままにする<br>・2人とも同じWi-Fi、または2人ともモバイル通信にする<br>・LINEなどのアプリ内ではなくSafari/Chromeで開く</p><button data-l="rejoin">もう一度つなぐ</button></div><button class="g" data-l="leave">やめる</button>`);
  if(typeof Peer!=='function'){lobby('通信できません。ネット接続を確認してね');return}
  peer=new Peer(PEER_OPT);stage('通信サーバーに接続中…(1/2)',10000);
  peer.on('open',()=>{stage('ホストのスマホに接続中…(2/2)',12000);connect()});
  peer.on('error',e=>{if(e.type==='peer-unavailable'&&!ever){cleanup();if(auto){H=null;startHost(c,false,false);toast('新しい部屋を作りました。あなたがホストです')}else lobby('部屋が見つかりません。合言葉を確認してね')}else retry()});
- peer.on('disconnected',()=>{try{peer&&!peer.destroyed&&peer.reconnect()}catch(e){}});
+ peer.on('disconnected',()=>{if(ever)net('通信サーバーとの接続が切れた。再接続中…')});
+ peer.on('reconnected',()=>{if(!conn||!conn.open)retry(true);else net('')});
 };
-const connect=()=>{if(!peer||peer.destroyed)return;conn=peer.connect(roomId(code),{reliable:true});const my=conn;
- my.on('open',()=>{ever=true;net('');if(/^https?:$/.test(location.protocol))history.replaceState(null,'','?r='+encodeURIComponent(code));my.send({t:'hello',v:PROTO,pid:me.pid,tok:me.tok,name:me.name,adult:me.adult===true})});
- my.on('data',d=>{if(!d)return;if(d.t==='v'&&typeof d.h==='string')show(d.h);
+const connect=()=>{if(!peer||peer.destroyed)return;
+ // つなぎ直す時は前の接続を必ず閉じる(2本並ぶと、ホストが送る線と受け取る線がずれて固まる)
+ {const old=conn;conn=null;try{old&&old.close()}catch(e){}}
+ conn=peer.connect(roomId(code),{reliable:true});const my=conn;
+ my.on('open',()=>{if(conn!==my){try{my.close()}catch(e){}return}ever=true;rtN=0;net('');hostRx=Date.now();if(/^https?:$/.test(location.protocol))history.replaceState(null,'','?r='+encodeURIComponent(code));my.send({t:'hello',v:PROTO,pid:me.pid,tok:me.tok,name:me.name,adult:me.adult===true});setTimeout(()=>flushOut(true),600)});
+ my.on('data',d=>{if(!d||conn!==my)return;hostRx=Date.now();
+  if(d.t==='hb'){hostHb=true;hbN++;if(typeof d.h==='string'&&d.h!==fh(last||''))try{my.send({t:'need'})}catch(e){}return}
+  if(d.t==='ack'){outbox.delete(d.op);pending=0;app.classList.remove('busy');return}
+  if(d.t==='v'&&typeof d.h==='string')show(d.h);
   else if(d.t==='full'){cleanup();lobby('満員(10人)です')}
   else if(d.t==='locked'){cleanup();lobby('この部屋は締め切られています')}
   else if(d.t==='kicked'){cleanup();if(/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname);lobby('ホストに外されました')}
   else if(d.t==='old'){cleanup();lobby('ホストとアプリの版が違います。両方を最新にしてね')}
   else if(d.t==='taken'){cleanup();lobby('この参加者は別の端末で参加中です。同じ端末から入り直してね')}});
  my.on('close',()=>{if(conn===my)retry()});my.on('error',()=>{if(conn===my)retry()})};
-const retry=()=>{if(mode!=='guest'||rt)return;net('ホストとの接続が切れた。再接続中…');
- rt=setTimeout(()=>{rt=null;if(!peer||peer.destroyed)return;if(peer.disconnected)try{peer.reconnect()}catch(e){}connect()},2500)};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;wl=null;if(mode)awake();
- if(mode==='guest'&&(!conn||!conn.open))retry();
+// 再接続:すぐ(回線が戻った・画面に戻った時)か、2.5秒→3.75秒→5秒(最大5秒)の間隔で
+let rtN=0;
+const retry=now=>{if(mode!=='guest')return;if(rt){if(!now)return;clearTimeout(rt);rt=null}net('ホストとの接続が切れた。再接続中…');
+ const wait=now?150:Math.min(5000,2500+rtN*1250);rtN++;
+ rt=setTimeout(()=>{rt=null;if(!peer||peer.destroyed)return;if(conn&&conn.open)return;try{conn&&conn.close()}catch(e){}connect()},wait)};
+// 送った操作は、ホストから受領通知が来るまで送り直す(同じ操作はホストが1回だけ処理する)。つながっていない間は取っておく
+const outbox=new Map();
+const flushOut=all=>{const now=Date.now();for(const [op,o] of outbox){if(now-o.at>25000||o.n>=5){outbox.delete(op);continue}
+ if(conn&&conn.open&&(all||now-o.t>2500)){o.t=now;o.n++;try{conn.send(o.m)}catch(e){}}}};
+setInterval(()=>{if(mode==='guest'&&outbox.size)flushOut()},1000);
+let hostRx=0,hostHb=false;
+window.__nomigeNet=()=>({mode,open:!!(conn&&conn.open),hostHb,sinceHost:Date.now()-hostRx,retrying:!!rt,out:outbox.size,guests:[...conns.values()].filter(c=>c.open).length,hbN,cs:[...conns.entries()].map(([id,c])=>({id:id.slice(0,4),open:c.open,hb:!!c.hb,rx:Date.now()-(c.rx||0)})),tick:Date.now()-hbTick});
+window.addEventListener('online',()=>{try{peer&&peer.reconnect()}catch(e){}if(mode==='host')net(peer&&peer.disconnected?'通信サーバーに再接続中…':'');if(mode==='guest'&&(!conn||!conn.open))retry(true)});
+window.addEventListener('offline',()=>{if(mode==='host'||mode==='guest')net('このスマホがオフラインです。電波・Wi-Fiを確認してね(戻れば自動でつながります)')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;wl=null;if(mode)awake();try{peer&&peer.reconnect()}catch(e){}
+ if(mode==='guest'){hostRx=Date.now();if(!conn||!conn.open)retry(true);else try{conn.send({t:'hb',h:fh(last||'')})}catch(e){}}
  if(mode==='host'&&peer&&peer.disconnected)try{peer.reconnect()}catch(e){}});
 
 /* --- 操作の送信 --- */
@@ -299,8 +333,9 @@ const fire=(c,ok)=>{
  const fin=FINAL.has(c.a),k=c.a+':'+c.v+':'+JSON.stringify(c.f||{});if(fin&&k===lastK&&Date.now()-lastT<400)return;lastK=k;lastT=Date.now();
  const op=me.pid+'-'+(++opSeq)+'-'+rid();
  if(mode==='host')doAct(H.seat,c.a,c.v,c.f,true,c.ctx,op);
- else if(conn&&conn.open){if(fin){if(pending&&Date.now()-pending<1500)return;pending=Date.now();app.classList.add('busy')}conn.send({t:'act',a:c.a,v:c.v,f:c.f,ctx:c.ctx,op})}
- else toast('接続中…少し待ってね')};
+ else{if(fin){if(pending&&Date.now()-pending<1500)return;pending=Date.now();app.classList.add('busy')}
+  const m={t:'act',a:c.a,v:c.v,f:c.f,ctx:c.ctx,op};outbox.set(op,{m,at:Date.now(),t:Date.now(),n:conn&&conn.open?1:0});
+  if(conn&&conn.open)conn.send(m);else toast('接続中…つながったら送ります')}};
 document.addEventListener('click',e=>{
  if(gestT&&e.detail>0)return; // ドラッグ直後の指離れはタップ扱いしない
  if(e.target.closest('.intro,.drum')){skipFx();return}
