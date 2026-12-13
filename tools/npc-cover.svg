@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 302" width="264" height="302">
+<!-- のみゲーBOX「NPC潜伏戦」の絵。居酒屋のちょうちんと、同じ見た目の人の列に紛れる1人(独自制作) -->
+<defs>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<radialGradient id="bg" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#5A2A1E"/><stop offset=".6" stop-color="#2B1510"/><stop offset="1" stop-color="#120A08"/></radialGradient>
+<radialGradient id="lamp"><stop offset="0" stop-color="#FFE8A8"/><stop offset=".4" stop-color="#FF9F40" stop-opacity=".7"/><stop offset="1" stop-color="#FF7A20" stop-opacity="0"/></radialGradient>
+<linearGradient id="red" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8E1B20"/><stop offset=".5" stop-color="#E0383D"/><stop offset="1" stop-color="#8E1B20"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBE29A"/><stop offset=".5" stop-color="#E2AD48"/><stop offset="1" stop-color="#9C6A1C"/></linearGradient>
+<g id="man"><ellipse cx="0" cy="62" rx="15" ry="4" fill="#000" opacity=".35"/><rect x="-12" y="30" width="9" height="30" rx="3" fill="#2D3548"/><rect x="3" y="30" width="9" height="30" rx="3" fill="#2D3548"/><rect x="-16" y="4" width="32" height="34" rx="8" fill="currentColor"/><circle cx="0" cy="-8" r="13" fill="#F0C9A4"/><path d="M-13 -9a13 13 0 0 1 26 0c-4-6-9-7-13-7s-9 1-13 7z" fill="#2A1A12"/><circle cx="-4.5" cy="-7" r="1.6" fill="#1B1410"/><circle cx="4.5" cy="-7" r="1.6" fill="#1B1410"/></g>
+</defs>
+<rect width="264" height="302" fill="url(#bg)"/>
+<rect x="0" y="206" width="264" height="96" fill="#4A2E1C"/><rect x="0" y="206" width="264" height="5" fill="#2A180E"/>
+<g opacity=".5" stroke="#2A180E" stroke-width="2"><path d="M0 232H264M0 258H264M0 284H264"/></g>
+<g><circle cx="52" cy="62" r="46" fill="url(#lamp)"/><circle cx="212" cy="74" r="40" fill="url(#lamp)"/><circle cx="132" cy="38" r="52" fill="url(#lamp)"/></g>
+<g filter="url(#glow)"><g transform="translate(132 40)"><rect x="-2" y="-40" width="4" height="22" fill="#1A0F0B"/><rect x="-16" y="-18" width="32" height="6" rx="2" fill="#1A0F0B"/><path d="M-22 -12C-28 0-28 18-22 30h44C28 18 28 0 22-12z" fill="url(#red)"/><path d="M-14 -12C-18 0-18 18-14 30M0 -12V30M14 -12C18 0 18 18 14 30" stroke="#6E1016" stroke-width="2" fill="none" opacity=".7"/><rect x="-16" y="30" width="32" height="6" rx="2" fill="#1A0F0B"/><text x="0" y="14" text-anchor="middle" font-size="19" font-weight="900" font-family="serif" fill="#FFE8A8">酒</text></g></g>
+<g transform="translate(52 62) scale(.62)" filter="url(#glow)"><path d="M-22 -12C-28 0-28 18-22 30h44C28 18 28 0 22-12z" fill="url(#red)"/><rect x="-16" y="-18" width="32" height="6" rx="2" fill="#1A0F0B"/><rect x="-16" y="30" width="32" height="6" rx="2" fill="#1A0F0B"/></g>
+<g transform="translate(212 74) scale(.62)" filter="url(#glow)"><path d="M-22 -12C-28 0-28 18-22 30h44C28 18 28 0 22-12z" fill="url(#red)"/><rect x="-16" y="-18" width="32" height="6" rx="2" fill="#1A0F0B"/><rect x="-16" y="30" width="32" height="6" rx="2" fill="#1A0F0B"/></g>
+<g transform="translate(0 112)">
+<use href="#man" x="34" y="30" color="#2F6FC4"/><use href="#man" x="84" y="22" color="#58B36A"/><use href="#man" x="180" y="26" color="#E2AD48"/><use href="#man" x="230" y="32" color="#6A4C93"/>
+<ellipse cx="132" cy="92" rx="30" ry="9" fill="none" stroke="#7FE3FF" stroke-width="3" opacity=".95" filter="url(#glow)"/>
+<use href="#man" x="132" y="30" color="#C3262B"/>
+</g>
+<g transform="translate(176 118)"><circle r="19" fill="#D9363E" stroke="#fff" stroke-width="3"/><text y="9" text-anchor="middle" font-size="26" font-weight="900" font-family="sans-serif" fill="#fff">!</text></g>
+<rect x="6" y="6" width="252" height="290" rx="14" fill="none" stroke="url(#gold)" stroke-width="3"/>
+</svg>

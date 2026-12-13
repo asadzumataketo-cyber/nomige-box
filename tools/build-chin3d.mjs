@@ -34,6 +34,12 @@ await build({
   outfile: join(root, 'kc3d/kc3d.js'), legalComments: 'none', logLevel: 'info',
   banner: { js: '/* のみゲーBOX KING\'S CUP 3D。three.js (MIT) を含む。ライセンスは chin3d/LICENSES.txt */' }
 });
+// NPC潜伏戦3D(three.js だけ)
+await build({
+  entryPoints: [join(root, 'npc3d/src/index.js')], bundle: true, format: 'esm', minify: true, target: ['es2020', 'safari15'],
+  outfile: join(root, 'npc3d/npc3d.js'), legalComments: 'none', logLevel: 'info',
+  banner: { js: '/* のみゲーBOX NPC潜伏戦3D。three.js (MIT) を含む。ライセンスは chin3d/LICENSES.txt */' }
+});
 const three = join(root, 'node_modules/three');
 writeFileSync(join(out, 'LICENSES.txt'),
   '本フォルダの chin3d.js / rapier_wasm3d_bg.wasm には以下のライブラリが含まれます。\n\n' +
