@@ -22,6 +22,8 @@ const GAMES=[
   rules:['各自サイコロ3つをお椀に投げ入れる。目なしなら自分で振り直し、最大3回','強さ:ピンゾロ(1・1・1)>ゾロ目>シゴロ(4・5・6)>目(2つそろって残りの数)>目なし>ヒフミ(1・2・3)','一番強い人が勝ち、一番弱い人が負け']},
  {id:'mem',c:'8枚からペアを探せ',name:'4種類神経衰弱',min:2,d:'1〜4が2枚ずつ、8枚のカードから同じ数字を見つけよう',
   rules:['1〜4が2枚ずつ、合計8枚のカードを裏向きに並べる','順番にカードを2枚めくる。同じ数字なら1ペア獲得してもう一度自分の番','違う数字なら少し待って裏に戻し、次の人へ交代','4ペアを取り終えたら終了。獲得ペア数が最多の人が勝ち、最少の人が負け。同点は同順位']},
+ {id:'kc',c:'4枚目のキングで決着',name:"KING'S CUP",min:2,d:'52枚から好きなカードを引いて効果を発動。4枚目のキングで最終チャレンジ',
+  rules:['52枚のトランプが黄金のカップのまわりに並ぶ。順番に好きなカードを1枚引く','A:ウェーブ 2:指名 3:自分 4:グラウンド 5:親指マスター 6:チームバトル 7:ヘブン 8:運命共同体 9:しりとり 10:山手線 J:ルールメーカー Q:質問マスター','ミッションはモノマネ・早口言葉・ジェスチャー・質問など。いつでもパスOK(飲酒は求めない)','キングが出るたびにカップにエネルギーがたまり、4枚目を引いた人が最終チャレンジ。そこで終了','CHAOSはランダムイベント付き、CUSTOMはA〜Qの効果を自分で決められる(この端末に保存)']},
  {id:'rr',c:'引き金を引け',name:'ロシアンルーレット',min:1,d:'6発中1発が当たり。順番に引き金を引く',
   rules:['6発のうち1発だけが当たり。順番に引き金を引いていく','当たった人が負け。それ以外の全員が勝ち']}
 ];
@@ -94,13 +96,19 @@ const SFX={
  click:()=>{noise(.05,.3,0,2500);tone(140,.08,'square',.12)},
  bang:()=>{noise(.7,.5,0,200);tone(70,.5,'sawtooth',.25)},
  pick:()=>{tone(1047,.1,'square',.07);tone(1319,.2,'square',.07,.1)},
- tick:()=>tone(1000,.03,'square',.04)
+ tick:()=>tone(1000,.03,'square',.04),
+ // KING'S CUP:めくった数字で音程が上がる。絵札は和音、キングは鐘
+ ...Object.fromEntries(range(12).map(i=>['kc'+(i+1),()=>{noise(.05,.1,0,4500);const f=330*Math.pow(2,i/12);tone(f,.16,'triangle',.09,.03);if(i>=10){tone(f*1.26,.2,'triangle',.07,.08);tone(f*1.5,.26,'triangle',.06,.13)}}])),
+ kc13:()=>{noise(.06,.1,0,4000);[0,.11,.22].forEach((w,i)=>{tone(523*[1,1.26,1.5][i],1.2,'sine',.08,w);tone(1046*[1,1.26,1.5][i],.8,'sine',.03,w)});tone(65,.9,'sine',.3,.05)},
+ kcHeart:()=>{tone(55,.16,'sine',.4);tone(48,.18,'sine',.32,.22)},
+ kcGo:()=>{tone(1568,.25,'square',.09);tone(2093,.3,'square',.06,.05)},
+ kcFinal:()=>{tone(40,1.2,'sine',.45);noise(.9,.25,0,150);sweep(200,2600,1.1,'sawtooth',.06,.25);[523,659,784,1047,1319,1568,2093].forEach((f,i)=>tone(f,.35,'square',.07,1.3+i*.08));[1047,1319,1568].forEach(f=>tone(f,1.4,'triangle',.06,1.9));coins(40,1.4,1.9)}
 };
-const HEAVY=new Set(['lose','bang','drink']);
+const HEAVY=new Set(['lose','bang','drink','kcFinal','kc13']);
 const buzz=k=>{if(!dev.vib)return;const h=plug('Haptics');
  if(h&&h.impact)h.impact({style:HEAVY.has(k)?'HEAVY':'LIGHT'}).catch(()=>{});
  else if(navigator.vibrate)try{navigator.vibrate(HEAVY.has(k)?[60,40,60,40,120]:15)}catch(e){}};
-const sfx=k=>{if(dev.snd&&AC&&SFX[k])try{SFX[k]()}catch(e){}if(!['tap','tick','drum','spin','dice'].includes(k))buzz(k)};
+const sfx=k=>{if(dev.snd&&AC&&SFX[k])try{SFX[k]()}catch(e){}if(!['tap','tick','drum','spin','dice','kcHeart'].includes(k)&&!/^kc([1-9]|1[0-2])$/.test(k))buzz(k)};
 let wl=null;
 const awake=async()=>{try{const K=plug('KeepAwake');if(K&&K.keepAwake){await K.keepAwake();return}
  if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}};
@@ -128,7 +136,8 @@ const show=h=>{pending=0;app.classList.remove('busy');if(h===last)return;last=h;
  if(openRules){const d=app.querySelector('details.rules');if(d)d.open=true}
  const wr=$('#wr'),wm=$('#wm');if(wr&&wm)wm.style.left=wr.value+'%';
  app.querySelectorAll('[data-rem]').forEach(e=>{e.dataset.end=Date.now()+ +e.dataset.rem;e.textContent=fmt(+e.dataset.rem/1000)});
- c3sync();
+ app.querySelectorAll('.kc-go[data-go]').forEach(e=>{e.dataset.at=Date.now()+ +e.dataset.go;kcGoTick(e,true)});
+ c3sync();k3sync();
  app.querySelectorAll('.fx').forEach(e=>{const id=e.dataset.fx;if(fxSeen.has(id))e.classList.add('done');else fxSeen.add(id)});
  app.querySelectorAll('[data-sfx]').forEach(e=>{const id=e.dataset.sid;if(id&&!played.has(id)){played.add(id);const d=dev.motion==='off'?0:(+e.dataset.delay||0);if(dev.motion==='off'&&e.dataset.sfx==='drum')return;d?sfxTimers.push(setTimeout(()=>sfx(e.dataset.sfx),d)):sfx(e.dataset.sfx)}});
  if(played.size>400)played.clear();if(fxSeen.size>400)fxSeen.clear()};
@@ -144,7 +153,25 @@ const c3sync=()=>{const m=app.querySelector('.c3-mount');c3Shown=performance.now
   onIdle:()=>{const c=C3;C3=null;try{c&&c.dispose()}catch(e){}}}))
  .then(c=>{C3=c;c3Loading=false;const m2=app.querySelector('.c3-mount');if(!C3.sync(m2,c3ok(),m2===m?c3Shown:performance.now()))c3off()})
  .catch(e=>{console.warn('chin3d',e);c3Fail=true;c3Loading=false})};
+/* --- KING'S CUP 3D(同じ考え方。使えない時は2D版のテーブル) --- */
+let K3=null,k3Loading=false,k3Fail=false;
+const k3off=()=>{document.querySelectorAll('.k3-on').forEach(e=>e.classList.remove('k3-on'));document.body.classList.remove('kc3')};
+const k3sync=()=>{const m=app.querySelector('.kc3-mount'),ok=dev.motion!=='off'&&!k3Fail;
+ if(K3){if(!K3.sync(m,ok))k3off();return}
+ if(!m||!ok||k3Loading)return;k3Loading=true;
+ import('./kc3d/kc3d.js').then(mod=>mod.create({motion:()=>dev.motion,unlock,tick:()=>sfx('tap'),
+  buzz:k=>{if(!dev.vib)return;try{navigator.vibrate&&navigator.vibrate(k==='final'?[80,60,80,60,300]:k==='heavy'?[60,40,60]:20)}catch(e){}},
+  pick:id=>{const b=app.querySelector('.kc-draw');if(b){b.dataset.v=String(id);b.click()}},
+  onFail:()=>{k3Fail=true;const c=K3;K3=null;k3off();try{c&&c.dispose()}catch(e){}},
+  onIdle:()=>{const c=K3;K3=null;try{c&&c.dispose()}catch(e){}}}))
+ .then(c=>{K3=c;k3Loading=false;const m2=app.querySelector('.kc3-mount');if(!K3.sync(m2,dev.motion!=='off'&&!k3Fail))k3off()})
+ .catch(e=>{console.warn('kc3d',e);k3Fail=true;k3Loading=false})};
+window.__nomigeK3=()=>K3&&K3.info();
 window.__nomigeC3=()=>C3&&C3.info();window.__nomigeC3freeze=t=>C3&&C3.freeze(t);
+// KING'S CUP:ヘブンのGOサイン(各端末の時計で出す)と、キング3枚目からの心拍
+const kcGoTick=(e,first)=>{if(e.classList.contains('go'))return;const late=Date.now()-(+e.dataset.at);if(late<0)return;e.classList.add('go');e.innerHTML='<b>GO!</b>';if(!first||late<800){sfx('kcGo')}};
+setInterval(()=>{app.querySelectorAll('.kc-go[data-at]').forEach(e=>kcGoTick(e,false))},50);
+setInterval(()=>{if(document.visibilityState==='visible'&&app.querySelector('.kc-stage.danger:not(.final)'))sfx('kcHeart')},1050);
 let lastSec=-1;
 setInterval(()=>{app.querySelectorAll('[data-end]').forEach(e=>{const r=(+e.dataset.end-Date.now())/1000;e.textContent=fmt(r);const s=Math.ceil(r);if(s<=10&&s>0&&s!==lastSec){lastSec=s;sfx('tick');e.classList.toggle('hurry',true)}})},250);
 
@@ -181,7 +208,7 @@ const L={
  snd(){dev.snd=!dev.snd;ls.set('nm-snd',dev.snd);toast('音 '+(dev.snd?'オン':'オフ'));if(!mode)lobby()},
  vib(){dev.vib=!dev.vib;ls.set('nm-vib',dev.vib);toast('振動 '+(dev.vib?'オン':'オフ'));if(!mode)lobby()},
  peek(){dev.peek=!dev.peek;ls.set('nm-peek',dev.peek);applyMotion();toast('自分のカード '+(dev.peek?'伏せる(長押しで見る)':'いつも表'));if(!mode)lobby()},
- motion(){const k=Object.keys(MOTION);dev.motion=k[(k.indexOf(dev.motion)+1)%k.length];ls.set('nm-motion',dev.motion);applyMotion();c3sync();toast('演出 '+MOTION[dev.motion]);if(!mode)lobby()},
+ motion(){const k=Object.keys(MOTION);dev.motion=k[(k.indexOf(dev.motion)+1)%k.length];ls.set('nm-motion',dev.motion);applyMotion();c3sync();k3sync();toast('演出 '+MOTION[dev.motion]);if(!mode)lobby()},
  settings(){openSheet()},
  mclose(){closeSheet()},
  cyes(){const c=confirmAct;closeSheet();if(c)fire(c,true)},
@@ -346,8 +373,10 @@ document.addEventListener('click',e=>{
  if(b.dataset.copy){navigator.clipboard?.writeText(b.dataset.copy).then(()=>toast('コピーした'),()=>toast('コピーできませんでした'));return}
  const f={};app.querySelectorAll('[data-f]').forEach(i=>f[i.dataset.f]=i.value);
  fire({a:b.dataset.a,v:b.dataset.v,l:b.dataset.l,url:b.dataset.url,keep:b.dataset.keep,confirm:b.dataset.confirm,f,ctx:b.dataset.a?(app.querySelector('[data-ctx]')||{dataset:{}}).dataset.ctx:undefined})});
+// KING'S CUP:カスタムの効果選択
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('select[data-kccust]')){unlock();fire({a:'kcCust',v:t.dataset.kccust+':'+t.value,f:{},ctx:(app.querySelector('[data-ctx]')||{dataset:{}}).dataset.ctx})}});
 document.addEventListener('input',e=>{if(e.target.id==='wr'){const m=$('#wm');if(m)m.style.left=e.target.value+'%'}});
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('input[type=text]'))return;const b=e.target.closest('.card')?.querySelector('button:not(.mini)');if(b){e.preventDefault();b.click()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('input[type=text]'))return;const b=e.target.closest('.kc-free')?.querySelector('button')||e.target.closest('.card')?.querySelector('button:not(.mini)');if(b){e.preventDefault();b.click()}});
 
 
 /* ================= 手で触る操作 =================
@@ -419,6 +448,7 @@ const NX={
  hl:(g,p)=>!g.st[p].alive?['wait','脱落。みんなを見守ろう']:g.ch[p]?['done','選択済み。みんなを待っています']:['act','次のカードは上か下か。カードを上下にはじく'],
  chin:(g,p)=>g.hs[p]?['done','確定。みんなを待っています']:g.rolling?.[p]?['wait','サイコロが転がっています…']:['act',(g.tries[p]||0)?'目なし！ もう一度振ろう':'お椀をはじいてサイコロを振る'],
  mem:(g,p)=>g.phase==='reveal'?['wait','2枚の数字を確認しよう']:p===memCur(g)?['act',g.open.length?'2枚目を選ぼう':'1枚目を選ぼう']:['wait',`${nm(memCur(g))}の番`],
+ kc:(g,p)=>g.phase==='setup'?(onDevice(p)?['act','モードを選んで「ゲーム開始」']:['wait','ホストが準備しています']):g.phase==='final'?['act','最後のキング！最終チャレンジ']:g.phase==='fx'?(kcCtl(g,p,onDevice(p))?['act','カードの効果を進めよう']:['wait',`${nm(g.fx.by)}のカードの効果`]):(p===kcCur(g)||onDevice(p)?['act',`${nm(kcCur(g))}の番:好きなカードを1枚引く`]:['wait',`${nm(kcCur(g))}がカードを選んでいます`]),
  rr:(g,p)=>p===rrCur()?['act','あなたの番。引き金を右へスライド']:['wait',`${nm(rrCur())}の番`]
 };
 const handScreen=id=>`<i hidden data-ctx="${ctxOf()}"></i><div class="hand"><p class="muted">スマホを渡してください</p><p class="big">${nm(id)}</p><p class="muted">本人以外は画面を見ないで</p><button data-a="seatOk">${nm(id)}です、見る</button><button class="g" data-a="seatNo">やめる</button></div>`;
@@ -663,6 +693,189 @@ A.memFlip=(pid,v)=>{const g=G('mem',pid,'play');if(!g||pid!==memCur(g)||!/^[0-7]
 const memResolve=g=>{if(g.phase!=='reveal'||g.open.length!==2)return;const [i,j]=g.open,cur=memCur(g);if(g.deck[i]===g.deck[j]){g.taken[i]=cur;g.taken[j]=cur;g.pts[cur]++;g.msg='ペア獲得！ もう一度';}else{memNext(g);g.msg='次の人の番！'}g.open=[];g.end=0;g.n++;if(g.taken.every(x=>x!==null))return memEnd(g);if(!pl(memCur(g))?.on)memNext(g);g.phase='play'};
 F.mem=()=>{const g=H.g;if(g.phase!=='play'||pl(memCur(g))?.on)return;g.open=[];g.n++;memNext(g);g.msg='次の人の番！'};
 setInterval(()=>{if(mode==='host'&&H?.g?.type==='mem'&&H.g.phase==='reveal'&&Date.now()>=H.g.end){memResolve(H.g);bc()}},250);
+
+/* --- KING'S CUP(1台でも通信でも。好きなカードを選んで効果を発動、4枚目のキングで終了) ---
+   操作できる人:カードを引くのは今の番の人(このスマホの人なら誰でも代わりに押せる)。
+   効果の進行は、引いた人かホストの端末。飲酒は求めない。ミッションはいつでもパスできる。 */
+const KC=window.NOMIGE_DATA.KC;
+const KC_EFF={wave:'ウェーブ',name:'指名',self:'自分',ground:'グラウンド',thumb:'親指マスター',team:'チームバトル',heaven:'ヘブン',mate:'運命共同体',shiri:'しりとり',yama:'山手線ゲーム',rule:'ルールメーカー',qm:'質問マスター'};
+const KC_DESC={wave:'引いた人から順にポーズをリレー。失敗した人がミッション',name:'好きな人を1人指名してミッション',self:'引いた本人がミッションに挑戦',ground:'全員が机に手を置く。最後の人がミッション',
+ thumb:'次の5まで親指マスター。好きな時に机に親指を置き、最後に気づいた人がミッション',team:'2チームに分かれて対決。負けたチームがミッション',heaven:'GOサインで全員が手を上げる。最後の人とフライングした人がミッション',
+ mate:'1人を選んでペア。以降、どちらかのミッションは2人で',shiri:'5秒しりとり。詰まった人がミッション',yama:'お題に沿って順番に答える(6秒)。詰まった人がミッション',rule:'特殊ルールを追加(最大3つ。超えたら一番古いルールが消える)',qm:'次のQまで質問マスター。質問に答えてしまった人がミッション'};
+const KC_DEF={1:'wave',2:'name',3:'self',4:'ground',5:'thumb',6:'team',7:'heaven',8:'mate',9:'shiri',10:'yama',11:'rule',12:'qm'};
+const KC_MODES={classic:['CLASSIC','基本のルール'],chaos:['CHAOS','ターン逆転・能力の入れ替え・突発ミニゲームなどランダムイベントあり'],custom:['CUSTOM','A〜Qの効果を自分で決める(この端末に保存)']};
+const kcRank=id=>id%13+1,kcSuitI=id=>Math.floor(id/13)%4;
+const kcName=id=>CARD(kcRank(id))+SUIT[kcSuitI(id)];
+const kcFace=id=>face(CARD(kcRank(id)),SUIT[kcSuitI(id)]);
+const kcCur=g=>g.ps[g.ci];
+const kcEffOf=(g,r)=>r===13?'king':(g.mode==='custom'?g.custom:KC_DEF)[r];
+const kcCustOk=c=>c&&typeof c==='object'&&range(12).every(i=>Object.hasOwn(KC_EFF,c[i+1]));
+const kcAlive=g=>g.ps.filter(id=>pl(id));
+// ペアは1段だけたどる(連鎖・無限ループにしない)
+const kcWithMates=(g,ids)=>{const out=[...ids];ids.forEach(id=>{const p=g.pairs.find(x=>x.includes(id));if(p){const o=p[0]===id?p[1]:p[0];if(!out.includes(o))out.push(o)}});return out};
+const kcLog=(g,t)=>{g.log.push(t);if(g.log.length>80)g.log.shift()};
+const kcMission=(g,ids,why)=>{const m=pick(KC.MISSIONS);g.fx.m={who:kcWithMates(g,ids),t:m.t,c:m.c,st:'open',why:why||''}};
+I.kc=ps=>{const c=ls.get('nm-kc-custom');H.g={type:'kc',schema:1,ps,phase:'setup',mode:ls.get('nm-kc-mode')||'classic',custom:kcCustOk(c)?c:{...KC_DEF},
+ ring:[],drawn:[],ci:H.turn%ps.length,dir:1,turn:0,kings:0,kingBy:[],rules:[],ruleLog:[],thumb:null,qm:null,pairs:[],cur:null,fx:null,hist:[],log:[],mg:[],pts:{},seq:0,t0:0,skip:false,n:0};
+ if(!KC_MODES[H.g.mode])H.g.mode='classic'};
+A.kcMode=(pid,v,f,hd)=>{const g=G('kc',pid,'setup');if(!g||!hd||!KC_MODES[v])return;g.mode=v;ls.set('nm-kc-mode',v)};
+A.kcCust=(pid,v,f,hd)=>{const g=G('kc',pid,'setup');if(!g||!hd)return;const [r,e]=String(v).split(':');const n=+r;if(!(n>=1&&n<=12)||!Object.hasOwn(KC_EFF,e))return;g.custom[n]=e;ls.set('nm-kc-custom',g.custom)};
+A.kcCustReset=(pid,v,f,hd)=>{const g=G('kc',pid,'setup');if(!g||!hd)return;g.custom={...KC_DEF};ls.set('nm-kc-custom',g.custom)};
+A.kcStart=(pid,v,f,hd)=>{const g=G('kc',pid,'setup');if(!g||!hd)return;
+ // 52枚に固有ID(0〜51)。Fisher-Yatesで混ぜ、その順に円形に並べる
+ g.ring=shuffle(range(52));g.drawn=range(52).map(()=>0);g.phase='pick';g.t0=Date.now();g.n++;kcLog(g,`${KC_MODES[g.mode][0]}モードで開始`)};
+const kcCtl=(g,pid,hd)=>hd||pid===(g.fx&&g.fx.by);
+A.kcPick=(pid,v,f,hd)=>{const g=G('kc',pid,'pick');if(!g||g.kings>=4)return;if(!(pid===kcCur(g)||(hd&&onDevice(kcCur(g)))||hd))return;
+ const id=+v;if(!/^\d{1,2}$/.test(String(v))||id<0||id>51||g.drawn[id])return;
+ g.drawn[id]=1;const by=kcCur(g),r=kcRank(id),eff=kcEffOf(g,r);g.seq++;g.cur={id,by,n:g.seq};g.hist.push({id,by,eff});
+ if(eff==='king'){g.kings++;g.kingBy.push(by);kcLog(g,`${nm(by)}がキング${g.kings}枚目(${kcName(id)})`);
+  if(g.kings>=4){g.phase='final';g.fx={k:'final',by,ch:pick(KC.FINAL),st:'open'};g.n++;return}
+  g.fx={k:'king',by}}else g.fx=kcFxInit(g,eff,by);
+ g.phase='fx';g.n++};
+const kcFxInit=(g,k,by)=>{const fx={k,by,step:'play'};
+ if(k==='wave')fx.pose=pick(KC.POSES);
+ else if(k==='name'||k==='mate')fx.step='target';
+ else if(k==='team'){const s=shuffle(kcAlive(g)),h=Math.ceil(s.length/2);fx.teams=[s.slice(0,h),s.slice(h)];if(rnd(2)){const q=pick(KC.QUIZ);fx.quiz=q}else fx.battle=pick(KC.BATTLES)}
+ else if(k==='heaven')fx.step='ready';
+ else if(k==='shiri'||k==='yama'){fx.step='ready';fx.lim=k==='shiri'?5000:6000;if(k==='yama')fx.topic=pickTopic(KC.TOPICS);
+  const s=kcAlive(g),i0=Math.max(0,s.indexOf(by));fx.order=range(s.length).map(i=>s[((i0+i*g.dir)%s.length+s.length)%s.length]);fx.i=0;fx.cnt=0}
+ else if(k==='rule'){fx.step='pick';fx.opts=shuffle(KC.RULES.filter(r=>!g.rules.includes(r))).slice(0,6)}
+ if(k==='self')kcMission2(g,fx,[by],'自分のカード');
+ if(k==='thumb'){g.thumb=by;kcLog(g,`${nm(by)}が親指マスターに`)}
+ if(k==='qm'){g.qm=by;kcLog(g,`${nm(by)}が質問マスターに`)}
+ return fx};
+const kcMission2=(g,fx,ids,why)=>{const m=pick(KC.MISSIONS);fx.m={who:kcWithMates(g,ids),t:m.t,c:m.c,st:'open',why}};
+A.kcDo=(pid,v,f,hd)=>{const g=H.g;if(!g||g.type!=='kc'||!['fx','final'].includes(g.phase)||!g.fx||!kcCtl(g,pid,hd))return;const fx=g.fx,[cmd,arg]=String(v).split('|');
+ const isP=id=>g.ps.includes(id)&&!!pl(id);
+ // ミッションの結果(どれでも共通。パスはいつでも自由)
+ if(fx.m&&fx.m.st==='open'&&['mdone','mpass','mre'].includes(cmd)){
+  if(cmd==='mre'){const m=pick(KC.MISSIONS.filter(x=>x.t!==fx.m.t));fx.m.t=m.t;fx.m.c=m.c;g.n++;return}
+  fx.m.st=cmd==='mdone'?'done':'pass';fx.m.who.forEach(id=>{g.pts[id]=(g.pts[id]||0)+(cmd==='mdone'?1:0)});
+  kcLog(g,`${fx.m.who.map(nm).join('・')}:「${fx.m.t}」${cmd==='mdone'?'クリア':'パス'}`);g.n++;return}
+ if(fx.k==='final'){if(['fdone','fpass'].includes(cmd)&&fx.st==='open'){fx.st=cmd==='fdone'?'done':'pass';kcEnd(g)}return}
+ if(fx.m)return;
+ if(fx.k==='wave'||fx.k==='ground'){if(cmd==='fail'&&isP(arg)){g.mg.push(`${KC_EFF[fx.k]}:${nm(arg)}がミッション`);kcMission2(g,fx,[arg],KC_EFF[fx.k])}else if(cmd==='safe'){fx.step='safe';g.mg.push(`${KC_EFF[fx.k]}:全員セーフ`)}}
+ else if(fx.k==='name'&&fx.step==='target'&&cmd==='target'&&isP(arg)&&arg!==fx.by){fx.step='play';fx.target=arg;kcMission2(g,fx,[arg],`${nm(fx.by)}からの指名`)}
+ else if(fx.k==='mate'&&fx.step==='target'&&cmd==='target'&&isP(arg)&&arg!==fx.by){
+  // ペアは重複させない:2人のどちらかを含む古いペアは解消してから組む
+  g.pairs=g.pairs.filter(p=>!p.includes(fx.by)&&!p.includes(arg));g.pairs.push([fx.by,arg]);fx.step='done';fx.target=arg;kcLog(g,`${nm(fx.by)}と${nm(arg)}が運命共同体に`)}
+ else if(fx.k==='team'&&fx.step==='play'&&(cmd==='win0'||cmd==='win1')){const w=+cmd.slice(3),lose=fx.teams[1-w];fx.step='done';fx.win=w;
+  g.mg.push(`チームバトル:${fx.teams[w].map(nm).join('・')}の勝ち`);kcMission2(g,fx,lose,'チームバトルの負け')}
+ else if(fx.k==='heaven'){if(cmd==='go'&&fx.step==='ready'){fx.step='wait';fx.go=Date.now()+1300+rnd(2700)}
+  else if(fx.step==='wait'&&(cmd==='last'||cmd==='fly')&&isP(arg)){g.mg.push(`ヘブン:${nm(arg)}が${cmd==='fly'?'フライング':'最後'}`);kcMission2(g,fx,[arg],cmd==='fly'?'フライング':'ヘブンで最後')}
+  else if(fx.step==='wait'&&cmd==='safe'){fx.step='safe';g.mg.push('ヘブン:全員セーフ')}}
+ else if(fx.k==='shiri'||fx.k==='yama'){const who=fx.order[fx.i%fx.order.length];
+  if(cmd==='start'&&fx.step==='ready'){fx.step='run';fx.end=Date.now()+fx.lim}
+  else if((cmd==='said'||cmd==='skip')&&(fx.step==='run'||fx.step==='timeout')){fx.i++;fx.cnt+=cmd==='said'?1:0;fx.step='run';fx.end=Date.now()+fx.lim}
+  else if(cmd==='fail'&&(fx.step==='run'||fx.step==='timeout')){fx.step='done';g.mg.push(`${KC_EFF[fx.k]}:${nm(who)}が詰まった(${fx.cnt}回つながった)`);kcMission2(g,fx,[who],`${KC_EFF[fx.k]}で詰まった`)}
+  else if(cmd==='stop'&&fx.step!=='done'){fx.step='done';g.mg.push(`${KC_EFF[fx.k]}:${fx.cnt}回つながって終了`)}}
+ else if(fx.k==='rule'&&fx.step==='pick'){let r=null;
+  if(cmd==='rule'&&/^\d$/.test(arg)&&fx.opts[+arg])r=fx.opts[+arg];
+  else if(cmd==='text'){const t=String(f.kcrule||'').trim().slice(0,24);if(t)r=t}
+  else if(cmd==='reroll'){fx.opts=shuffle(KC.RULES.filter(x=>!g.rules.includes(x))).slice(0,6)}
+  if(r){if(g.rules.length>=3){const old=g.rules.shift();kcLog(g,`ルール「${esc(old)}」が解除`)}g.rules.push(r);g.ruleLog.push({r,by:fx.by});fx.step='done';fx.rule=r;kcLog(g,`${nm(fx.by)}がルール「${esc(r)}」を追加`)}}
+ else if(fx.k==='power'&&fx.step==='target'&&cmd==='target'&&isP(arg)){fx.step='play';g.mg.push(`${fx.p==='thumb'?'親指マスター':'質問マスター'}:${nm(arg)}がひっかかった`);kcMission2(g,fx,[arg],fx.p==='thumb'?'親指に気づくのが最後':'質問マスターに答えた')}
+ else return;
+ g.n++};
+// 親指マスター・質問マスターの発動(カードを選ぶ番の間ならいつでも)
+A.kcPower=(pid,v,f,hd)=>{const g=G('kc',pid,'pick');if(!g||!['thumb','qm'].includes(v))return;const holder=v==='thumb'?g.thumb:g.qm;if(!holder)return;
+ if(!(hd||pid===holder))return;g.fx={k:'power',p:v,by:holder,step:'target',noAdv:true};g.phase='fx';g.n++};
+A.kcRuleOff=(pid,v,f,hd)=>{const g=H.g;if(!g||g.type!=='kc'||g.phase==='done'||!g.ps.includes(pid)&&!hd)return;const i=+v;if(!(i>=0&&i<g.rules.length))return;const r=g.rules.splice(i,1)[0];kcLog(g,`ルール「${esc(r)}」を解除`);g.n++};
+// 「次へ」を出してよいか(必要な選択が済んだか)。行き詰まった時のために「飛ばす」はいつでも使える
+const kcCanNext=g=>{const fx=g.fx,k=fx.k,mr=fx.m&&fx.m.st!=='open';if(fx.m&&!mr)return false;
+ if(['thumb','qm','king','chaos'].includes(k))return true;if(k==='wave'||k==='ground'||k==='heaven')return fx.step==='safe'||mr;
+ if(k==='name'||k==='self'||k==='power')return mr;if(k==='mate'||k==='rule')return fx.step==='done';if(k==='team')return fx.step==='done'&&mr;
+ if(k==='shiri'||k==='yama')return fx.step==='done'&&(!fx.m||mr);return true};
+A.kcNext=(pid,v,f,hd)=>{const g=G('kc',pid,'fx');if(!g||!g.fx||!kcCtl(g,pid,hd))return;if(v!=='skip'&&!kcCanNext(g))return;
+ if(v==='skip')kcLog(g,`${KC_EFF[g.fx.k]||'効果'}を飛ばした`);kcAdvance(g,g.fx.noAdv)};
+const kcAdvance=(g,stay)=>{g.fx=null;g.cur=null;g.phase='pick';g.n++;if(stay)return;
+ const L=g.ps.length;g.turn++;g.ci=((g.ci+g.dir)%L+L)%L;if(g.skip){g.skip=false;g.ci=((g.ci+g.dir)%L+L)%L}
+ if(g.mode==='chaos'&&g.kings<4&&g.turn>=2&&rnd(100)<28)kcChaos(g)};
+const kcChaos=(g)=>{const ev=pick(KC.CHAOS),by=kcCur(g);kcLog(g,'CHAOS:'+ev.t);
+ if(ev.k==='reverse')g.dir*=-1;
+ else if(ev.k==='swap'){[g.thumb,g.qm]=[g.qm,g.thumb]}
+ else if(ev.k==='repair'){const s=shuffle(kcAlive(g));g.pairs=[];for(let i=0;i+1<s.length;i+=2)g.pairs.push([s[i],s[i+1]])}
+ else if(ev.k==='rulechg'){const r=pick(KC.RULES.filter(x=>!g.rules.includes(x)));if(g.rules.length)g.rules[rnd(g.rules.length)]=r;else g.rules.push(r);g.ruleLog.push({r,by:null})}
+ else if(ev.k==='skip')g.skip=true;
+ if(ev.k==='heaven'||ev.k==='team'){g.fx=kcFxInit(g,ev.k,by);g.fx.chaos=ev.t;g.fx.noAdv=true;g.phase='fx';return}
+ g.fx={k:'chaos',by,ev:ev.t,noAdv:true};g.phase='fx'};
+const kcEnd=g=>{const last=g.kingBy[3]||g.kingBy[g.kingBy.length-1],mins=Math.max(1,Math.round((Date.now()-g.t0)/60000));
+ const rows=(a,f)=>a.length?a.map(f).join(''):'<li class="muted">なし</li>';
+ const top=[...g.ps].sort((a,b)=>(g.pts[b]||0)-(g.pts[a]||0));
+ const body=`<div class="kc-res"><p class="kc-res-final">最終チャレンジ:「${esc(g.fx.ch)}」${g.fx.st==='pass'?'(パス)':''}</p>
+ <table><tr><td>ゲーム時間</td><td class="n">${mins}分</td></tr><tr><td>引いたカード</td><td class="n">${g.drawn.filter(Boolean).length}枚</td></tr><tr><td>モード</td><td class="n">${KC_MODES[g.mode][0]}</td></tr></table>
+ <b>キングを引いた人</b><ol>${g.kingBy.map((id,i)=>`<li>${i+1}枚目:${nm(id)}</li>`).join('')}</ol>
+ <b>ミッションをクリアした数</b><ol>${top.map(id=>`<li>${nm(id)}:${g.pts[id]||0}</li>`).join('')}</ol>
+ <b>ミニゲームの結果</b><ul>${rows(g.mg.slice(-10),t=>`<li>${t}</li>`)}</ul>
+ <b>特殊ルールの履歴</b><ul>${rows(g.ruleLog,x=>`<li>${esc(x.r)}${x.by?`(${nm(x.by)})`:'(CHAOS)'}</li>`)}</ul>
+ <b>名場面</b><ul>${rows(g.log.filter(t=>/クリア|キング|CHAOS|運命共同体/.test(t)).slice(-8),t=>`<li>${t}</li>`)}</ul></div>`;
+ finish(`${nm(last)}が最後のキング！`,body,{win:[],lose:[last],drink:[]})};
+F.kc=()=>{const g=H.g;if(g.phase==='pick'&&!pl(kcCur(g))?.on){kcLog(g,`${nm(kcCur(g))}を飛ばした`);kcAdvance(g,false)}};
+// しりとり・山手線の時間切れ(判定は参加者:失敗にするか、セーフで続けるか選ぶ)
+setInterval(()=>{const g=mode==='host'&&H&&H.g;if(!g||g.type!=='kc'||g.phase!=='fx'||!g.fx)return;const fx=g.fx;
+ if((fx.k==='shiri'||fx.k==='yama')&&fx.step==='run'&&Date.now()>=fx.end){fx.step='timeout';g.n++;bc()}},200);
+
+/* --- KING'S CUP の画面 --- */
+const kcChips=(g,ids,cmd,ex)=>`<div class="kc-chips">${ids.filter(id=>pl(id)&&id!==ex).map(id=>`<button class="g" data-a="kcDo" data-v="${cmd}|${esc(id)}">${nm(id)}</button>`).join('')}</div>`;
+const kcMissionBox=(g,can)=>{const m=g.fx.m;if(!m)return'';const who=m.who.map(nm).join('・');
+ return `<div class="kc-mission ${m.st}"><p class="kc-mc">${esc(m.c)}${m.why?` ・ ${esc(m.why)}`:''}</p><p class="kc-mwho">${who}${m.who.length>1?'(ペアで)':''}</p><p class="kc-mt">${esc(m.t)}</p>
+ ${m.st==='open'?(can?`<div class="row"><button data-a="kcDo" data-v="mdone">やった！</button><button class="g" data-a="kcDo" data-v="mpass">パス</button></div><button class="g mini" data-a="kcDo" data-v="mre">別のミッション</button>`:'<p class="muted">挑戦中…</p>'):`<p class="kc-mres">${m.st==='done'?'クリア！':'パス'}</p>`}</div>`};
+const kcFxBody=(g,pid,can)=>{const fx=g.fx,k=fx.k,ps=kcAlive(g);let h='';
+ if(k==='wave')h=`<p class="kc-big">ポーズ:「${esc(fx.pose)}」</p><p>${nm(fx.by)}から順番に、ポーズをリレー！</p>${!fx.m&&fx.step==='play'&&can?`<p class="muted">失敗した人は？</p>${kcChips(g,ps,'fail')}<button class="g" data-a="kcDo" data-v="safe">全員成功</button>`:''}`;
+ else if(k==='ground')h=`<p class="kc-big">全員、机に手を置け！</p>${!fx.m&&fx.step==='play'&&can?`<p class="muted">最後の人は？</p>${kcChips(g,ps,'fail')}<button class="g" data-a="kcDo" data-v="safe">同時(全員セーフ)</button>`:''}`;
+ else if(k==='name')h=fx.step==='target'?(can?`<p>ミッションを与える人を指名</p>${kcChips(g,ps,'target',fx.by)}`:`<p>${nm(fx.by)}が指名中…</p>`):'';
+ else if(k==='self')h=`<p>${nm(fx.by)}が挑戦！</p>`;
+ else if(k==='thumb')h=`<p class="kc-big">${nm(fx.by)}が親指マスター</p><p>好きなタイミングで机に親指を置こう。気づいた人から真似して、最後の人がミッション。発動したら「親指発動」ボタンで記録</p>`;
+ else if(k==='qm')h=`<p class="kc-big">${nm(fx.by)}が質問マスター</p><p>質問マスターの質問に答えてしまった人がミッション。次のQまで続く</p>`;
+ else if(k==='mate')h=fx.step==='target'?(can?`<p>ペアを組む人を選ぶ</p>${kcChips(g,ps,'target',fx.by)}`:`<p>${nm(fx.by)}が相手を選んでいます…</p>`):`<p class="kc-big">${nm(fx.by)} & ${nm(fx.target)}</p><p>運命共同体！どちらかのミッションは2人で挑戦(次の8で組み直し)</p>`;
+ else if(k==='team'){const T=fx.teams;h=`<div class="kc-teams"><div><b>チームA</b>${T[0].map(nm).join('<br>')}</div><span>VS</span><div><b>チームB</b>${T[1].map(nm).join('<br>')}</div></div>
+  ${fx.quiz?`<p class="kc-big">早押しクイズ:${esc(fx.quiz.q)}</p><details class="kc-ans"><summary>答えを見る</summary><p>${esc(fx.quiz.a)}</p></details>`:`<p class="kc-big">${esc(fx.battle)}</p>`}
+  ${fx.step==='play'&&can?`<div class="row"><button data-a="kcDo" data-v="win0">Aの勝ち</button><button data-a="kcDo" data-v="win1">Bの勝ち</button></div>`:''}`}
+ else if(k==='heaven'){h=fx.step==='ready'?`<p class="kc-big">GOサインで全員手を上げろ！</p><p class="muted">合図の前に上げたらフライング</p>${can?'<button class="nextbig" data-a="kcDo" data-v="go">スタート</button>':''}`
+  :fx.step==='wait'?`<div class="kc-go" data-go="${fx.go-Date.now()}"><b>構えて…</b></div>${!fx.m&&can?`<p class="muted">最後の人・フライングした人は？</p><b class="kc-lab">最後</b>${kcChips(g,ps,'last')}<b class="kc-lab">フライング</b>${kcChips(g,ps,'fly')}<button class="g" data-a="kcDo" data-v="safe">全員セーフ</button>`:''}`:''}
+ else if(k==='shiri'||k==='yama'){const who=fx.order[fx.i%fx.order.length];
+  h=`${k==='yama'?`<p class="kc-big">お題:${esc(fx.topic)}</p>`:'<p class="kc-big">しりとり</p>'}<p class="muted">${fx.order.map(nm).join(' → ')}</p>`+
+  (fx.step==='ready'?(can?`<button class="nextbig" data-a="kcDo" data-v="start">スタート(${fx.lim/1000}秒)</button>`:''):
+   fx.step==='done'?'':`<div class="kc-turn"><p>${nm(who)}の番</p>${fx.step==='run'?`<p class="huge timer kc-timer" data-rem="${fx.end-Date.now()}"></p>`:'<p class="kc-big pen">時間切れ！</p>'}<p class="muted">つながった:${fx.cnt}回</p></div>
+   ${can?`<div class="row"><button data-a="kcDo" data-v="said">言えた(次の人)</button><button class="ng" data-a="kcDo" data-v="fail">${nm(who)}の失敗</button></div><div class="row"><button class="g" data-a="kcDo" data-v="skip">スキップ</button><button class="g" data-a="kcDo" data-v="stop">終わる</button></div>`:''}`)}
+ else if(k==='rule')h=fx.step==='pick'?(can?`<p>追加するルールを選ぶ</p><div class="kc-rules-pick">${fx.opts.map((r,i)=>`<button class="g" data-a="kcDo" data-v="rule|${i}">${esc(r)}</button>`).join('')}</div><button class="g mini" data-a="kcDo" data-v="reroll">ほかの候補</button>
+  <div class="kc-free"><input type="text" data-f="kcrule" data-k="${g.id}" maxlength="24" placeholder="自由に入力" aria-label="自由入力のルール"><button data-a="kcDo" data-v="text">追加</button></div>`:`<p>${nm(fx.by)}がルールを考え中…</p>`):`<p class="kc-big">新ルール:「${esc(fx.rule)}」</p>`;
+ else if(k==='king')h=`<p class="kc-big">キング ${g.kings}枚目</p><p>${['','黄金の光がカップに集まる…','カップのエネルギーが増していく…','危険！ 次のキングで最終ミッション'][g.kings]}</p>`;
+ else if(k==='power')h=fx.step==='target'?(can?`<p>${fx.p==='thumb'?'親指を置くのが最後だった人':'質問マスターに答えてしまった人'}は？</p>${kcChips(g,ps,'target',fx.by)}`:'<p>確認中…</p>'):'';
+ else if(k==='chaos')h=`<p class="kc-big">${esc(fx.ev)}</p>`;
+ return h};
+const kcFxPanel=(g,pid)=>{const fx=g.fx,can=kcCtl(g,pid,onDevice(pid)),c=g.cur,nxt=kcCanNext(g);
+ const title=fx.k==='power'?(fx.p==='thumb'?'親指マスター発動':'質問マスター発動'):fx.k==='chaos'?'CHAOS イベント':fx.k==='king'?'キング':KC_EFF[fx.k];
+ return `<div class="card kc-fx kc-k-${fx.k}">${c?`<div class="kc-drawn fx flip" data-fx="${g.id}d${c.n}">${kcFace(c.id)}</div>`:''}
+ <p class="kc-eff">${fx.chaos?`<span class="kc-chaos">CHAOS</span> `:''}${c?`${kcName(c.id)} `:''}<b>${title}</b></p>${fx.k in KC_DESC?`<p class="muted kc-desc">${KC_DESC[fx.k]}</p>`:''}
+ ${kcFxBody(g,pid,can)}${kcMissionBox(g,can)}
+ ${can?(nxt?'<button class="nextbig" data-a="kcNext">次へ</button>':'<button class="g mini kc-skip" data-a="kcNext" data-v="skip" data-confirm="この効果を飛ばして次の人へ進みますか？">飛ばす</button>'):''}${!can?`<p class="muted">${nm(fx.by)}が進めています</p>`:''}</div>`};
+const kcStatus=(g,pid)=>{const pair=g.pairs.map(p=>`${nm(p[0])}&${nm(p[1])}`).join('、');
+ return `<div class="card kc-status">
+ <div class="kc-rules"><b>特殊ルール</b>${g.rules.length?g.rules.map((r,i)=>`<span class="kc-rule">${esc(r)}<button class="mini g" data-a="kcRuleOff" data-v="${i}" aria-label="ルール「${esc(r)}」を解除">×</button></span>`).join(''):'<span class="muted">なし(Jで追加)</span>'}</div>
+ <div class="kc-powers"><span>親指マスター:<b>${g.thumb?nm(g.thumb):'—'}</b>${g.thumb&&g.phase==='pick'&&(onDevice(pid)||pid===g.thumb)?'<button class="g mini" data-a="kcPower" data-v="thumb">親指発動</button>':''}</span>
+ <span>質問マスター:<b>${g.qm?nm(g.qm):'—'}</b>${g.qm&&g.phase==='pick'&&(onDevice(pid)||pid===g.qm)?'<button class="g mini" data-a="kcPower" data-v="qm">答えた人がいる</button>':''}</span>
+ <span>運命共同体:<b>${pair||'—'}</b></span><span>順番:<b>${g.dir>0?'時計回り':'逆回り'}</b></span></div>
+ <div class="kc-hist"><b>カード履歴(${g.hist.length}枚)</b><div>${g.hist.slice(-12).reverse().map(x=>`<span class="kc-mini${[1,2].includes(kcSuitI(x.id))?' red':''}" title="${nm(x.by)}">${kcName(x.id)}</span>`).join('')||'<span class="muted">まだなし</span>'}</div></div></div>`};
+const kcSetup=(g,pid)=>{const hd=onDevice(pid);
+ if(!hd)return `<div class="card center"><p class="big2">ホストがモードを選んでいます</p><p>${KC_MODES[g.mode][0]}:${KC_MODES[g.mode][1]}</p></div>`;
+ return `<div class="card kc-setup"><b>モード</b><div class="kc-modes">${Object.entries(KC_MODES).map(([k,[n,d]])=>`<button class="g ${g.mode===k?'on':''}" data-a="kcMode" data-v="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+ ${g.mode==='custom'?`<b>カードの効果(Kは変更不可)</b><div class="kc-cust">${range(12).map(i=>{const r=i+1;return `<label><span>${CARD(r)}</span><select data-kccust="${r}" aria-label="${CARD(r)}の効果">${Object.entries(KC_EFF).map(([k,n])=>`<option value="${k}" ${g.custom[r]===k?'selected':''}>${n}</option>`).join('')}</select></label>`}).join('')}<label><span>K</span><select disabled><option>キングスカップ</option></select></label></div><button class="g mini" data-a="kcCustReset">基本に戻す</button>`:''}
+ <p class="muted">飲酒は自由。どのミッションもパスOK。危険なこと・一気飲みはなし</p></div><button class="nextbig" data-a="kcStart">ゲーム開始</button>`};
+P.kc=pid=>{const g=H.g;if(g.phase==='setup')return kcSetup(g,pid);
+ const cur=kcCur(g),left=52-g.drawn.filter(Boolean).length,can=g.phase==='pick'&&(pid===cur||onDevice(pid));
+ const danger=g.kings>=3?' danger':'';
+ const st={key:g.id,ring:g.ring,drawn:g.drawn.join(''),cur:g.cur?[g.cur.id,g.cur.n]:null,kings:g.kings,ph:g.phase,can:can?1:0,fin:g.phase==='final'?nm(g.fx.by):''};
+ const hud=`<div class="kc-hud"><div><small>いまの番</small><b>${nm(cur)}</b></div><div><small>残りカード</small><b>${left}<i>/52</i></b></div><div><small>残りキング</small><b class="kc-crowns">${range(4).map(i=>`<i class="${i<g.kings?'gone':''}">♛</i>`).join('')}</b></div></div>`;
+ // 3Dが使えない時の2D版:2重の円にカードの裏を並べる(外26枚・内26枚)
+ const ring2d=`<div class="kc-ring2d" role="group" aria-label="カードを選ぶ">${g.ring.map((id,i)=>g.drawn[id]?'':`<button class="kc-back ${i%2?'in':'out'}" style="--a:${(Math.floor(i/2)*360/26+(i%2)*7).toFixed(1)}deg" data-a="kcPick" data-v="${id}" ${can?'':'disabled'} aria-label="カードを引く"></button>`).join('')}</div>`;
+ const stage=`<div class="kc-stage${danger}${g.phase==='final'?' final':''}" data-kings="${g.kings}"><div class="kc3-mount" data-kc="${esc(JSON.stringify(st))}"></div>
+  <div class="kc-cup2d" aria-hidden="true"><i style="--e:${g.kings/4}"></i></div>${g.phase==='pick'?ring2d:''}
+  ${g.phase==='pick'&&can?`<p class="kc-hint">${'カードをタップして引く'}<span class="kc-hint3d">左右にスワイプで回す・カードを2回タップで引く</span></p><button class="nextbig kc-draw" data-a="kcPick" data-v="" hidden>このカードを引く</button>`:g.phase==='pick'?`<p class="kc-hint">${nm(cur)}がカードを選んでいます</p>`:''}</div>`;
+ const fin=g.phase==='final'?`${sound('kcFinal',g.id+'fin')}<div class="kc-final fx" data-fx="${g.id}fin"><div class="kc-final-card">${kcFace(g.cur.id)}</div><p class="kc-final-name">${nm(g.fx.by)}</p><p class="kc-final-t">最後のキング！</p>${confetti()}</div>
+  <div class="card kc-fx kc-k-final"><p class="kc-eff"><b>最終チャレンジ</b></p><p class="kc-big">${nm(g.fx.by)}:「${esc(g.fx.ch)}」</p>${kcCtl(g,pid,onDevice(pid))?'<div class="row"><button data-a="kcDo" data-v="fdone">やった！</button><button class="g" data-a="kcDo" data-v="fpass">パス</button></div>':`<p class="muted">挑戦中…</p>`}</div>`:'';
+ const snd=g.cur?sound(g.phase==='final'?'tap':'kc'+kcRank(g.cur.id),g.id+'c'+g.cur.n,dev.motion==='off'?0:650):'';
+ return `${snd}${hud}${stage}${g.phase==='fx'?kcFxPanel(g,pid):''}${fin}${kcStatus(g,pid)}`};
 
 /* --- ロシアンルーレット(手番制) --- */
 I.rr=ps=>{H.g={type:'rr',ps,b:rnd(6),pos:0,ci:H.turn%ps.length,msg:'',n:0,phase:'play'}};

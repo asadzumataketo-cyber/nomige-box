@@ -28,6 +28,12 @@ await build({
   banner: { js: '/* のみゲーBOX チンチロ3D。three.js (MIT) と Rapier (Apache-2.0) を含む。ライセンスは chin3d/LICENSES.txt */' }
 });
 copyFileSync(join(rapDir, 'dist/rapier_wasm3d_bg.wasm'), join(out, 'rapier_wasm3d_bg.wasm'));
+// KING'S CUP 3D(three.js だけ。物理は使わない)
+await build({
+  entryPoints: [join(root, 'kc3d/src/index.js')], bundle: true, format: 'esm', minify: true, target: ['es2020', 'safari15'],
+  outfile: join(root, 'kc3d/kc3d.js'), legalComments: 'none', logLevel: 'info',
+  banner: { js: '/* のみゲーBOX KING\'S CUP 3D。three.js (MIT) を含む。ライセンスは chin3d/LICENSES.txt */' }
+});
 const three = join(root, 'node_modules/three');
 writeFileSync(join(out, 'LICENSES.txt'),
   '本フォルダの chin3d.js / rapier_wasm3d_bg.wasm には以下のライブラリが含まれます。\n\n' +
