@@ -25,7 +25,13 @@ const backTex = () => cv(256, 362, (x, w, h) => {
   x.fillStyle = '#0A1E16'; x.beginPath(); x.arc(w / 2, h / 2, 44, 0, 7); x.fill(); x.strokeStyle = '#E2AD48'; x.lineWidth = 4; x.stroke();
   x.fillStyle = '#F2C14A'; x.font = '900 52px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('♛', w / 2, h / 2 + 3);
 });
-const faceTex = id => cv(256, 362, (x, w, h) => {
+const jokerTex = id => cv(256, 362, (x, w, h) => {
+  const g = x.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, h * .7); g.addColorStop(0, '#FFFDF6'); g.addColorStop(1, '#EADDC2'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.strokeStyle = '#C9932B'; x.lineWidth = 5; x.strokeRect(12, 12, w - 24, h - 24);
+  x.fillStyle = id === 53 ? '#B4141C' : '#1B110D'; x.textAlign = 'center'; x.font = '900 34px Georgia,serif'; x.fillText('JOKER', w / 2, 70); x.fillText('JOKER', w / 2, h - 44);
+  x.fillStyle = '#E2AD48'; x.font = '900 150px serif'; x.fillText('★', w / 2, h / 2 + 50);
+});
+const faceTex = id => id >= 52 ? jokerTex(id) : cv(256, 362, (x, w, h) => {
   const r = id % 13, s = Math.floor(id / 13) % 4, red = s === 1 || s === 2, col = red ? '#B4141C' : '#1B110D';
   const g = x.createRadialGradient(w * .4, h * .35, 20, w / 2, h / 2, h * .7); g.addColorStop(0, '#FFFDF6'); g.addColorStop(1, '#F1E6CF'); x.fillStyle = g; x.fillRect(0, 0, w, h);
   x.strokeStyle = '#D9B66A'; x.lineWidth = 3; x.strokeRect(10, 10, w - 20, h - 20);
@@ -90,7 +96,7 @@ class KC3 {
     this.selM = new MeshStandardMaterial({ map: this.backT, roughness: 0.4, emissive: 0xffb84a, emissiveIntensity: 0.28 });
     this.geo = new BoxGeometry(CW, CT, CH);
     this.cards = []; this.faces = {};
-    for (let id = 0; id < 52; id++) {
+    for (let id = 0; id < 54; id++) {
       const faceM = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
       const m = new Mesh(this.geo, [edge, edge, this.backM, faceM, edge, edge]); m.castShadow = true; m.receiveShadow = true; m.userData = { id, faceM, state: 'ring' };
       this.cards.push(m); s.add(m);
@@ -105,7 +111,7 @@ class KC3 {
   }
   // 輪の上の位置(slot番目)。手前(カメラ側)が角度0
   slotPose(slot, lift) {
-    const a = slot / 52 * Math.PI * 2 + this.rot, x = Math.sin(a) * R, z = Math.cos(a) * R;
+    const a = slot / this.N * Math.PI * 2 + this.rot, x = Math.sin(a) * R, z = Math.cos(a) * R;
     return { p: new Vector3(x, 0.02 + (slot % 2) * 0.004 + (lift || 0), z), q: new Quaternion().setFromEuler(new Euler(0, a, 0)) };
   }
   pilePose(k) { return { p: new Vector3(2.85 + (k % 3) * 0.02, 0.03 + k * 0.012, 2.55 - (k % 2) * 0.03), q: new Quaternion().setFromEuler(new Euler(Math.PI, 0.5 + ((k * 37) % 11 - 5) * 0.04, 0)) }; }
@@ -126,10 +132,10 @@ class KC3 {
   face(id) { const u = this.cards[id].userData; if (!u.faceSet) { u.faceM.map = faceTex(id); u.faceM.needsUpdate = true; u.faceSet = true; } }
   canPick() { return this.st && this.st.can && this.st.ph === 'pick' && !this.anim; }
   // 選ぶ:そのカードが手前に来るように輪を回す
-  select(slot) { if (slot < 0) return; this.sel = slot; this.rotTo = -slot / 52 * Math.PI * 2; this.syncBtn(); this.kick(); }
+  select(slot) { if (slot < 0) return; this.sel = slot; this.rotTo = -slot / this.N * Math.PI * 2; this.syncBtn(); this.kick(); }
   nearestFront() {
     const st = this.st; let best = -1, bd = 9;
-    st.ring.forEach((id, slot) => { if (st.drawn[id] === '1') return; let a = (slot / 52 * Math.PI * 2 + this.rot) % (Math.PI * 2); if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; if (Math.abs(a) < bd) { bd = Math.abs(a); best = slot; } });
+    st.ring.forEach((id, slot) => { if (st.drawn[id] === '1') return; let a = (slot / this.N * Math.PI * 2 + this.rot) % (Math.PI * 2); if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; if (Math.abs(a) < bd) { bd = Math.abs(a); best = slot; } });
     return best;
   }
   syncBtn() { const b = this.mount && this.mount.parentNode && this.mount.parentNode.querySelector('.kc-draw'); if (b) { const id = this.sel >= 0 && this.st ? this.st.ring[this.sel] : ''; b.dataset.v = id === '' ? '' : String(id); } }
@@ -158,7 +164,8 @@ class KC3 {
     if (this.dead || !enabled || !mount) { this.detach(); return false; }
     clearTimeout(this.disposeT); this.disposeT = 0; let st;
     try { st = JSON.parse(mount.dataset.kc); } catch (_) { return false; }
-    if (!st || !Array.isArray(st.ring) || st.ring.length !== 52 || typeof st.drawn !== 'string') return false;
+    if (!st || !Array.isArray(st.ring) || ![52, 54].includes(st.ring.length) || typeof st.drawn !== 'string') return false;
+    this.N = st.ring.length; this.cards.forEach((m, id) => { m.visible = st.ring.includes(id); });
     this.mount = mount; const stage = mount.closest('.kc-stage');
     if (this.canvas.parentNode !== mount) mount.appendChild(this.canvas);
     stage && stage.classList.add('k3-on'); document.body.classList.add('kc3');
