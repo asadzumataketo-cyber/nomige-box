@@ -385,3 +385,104 @@ button.iicard.on::before{content:'✓ ';color:var(--red)}
 .chin-stage.c3-wait.special,.chin-stage.c3-wait.bust{box-shadow:none}
 @media(min-width:420px){.chin-bowl.c3-on{aspect-ratio:1.15/1}}
 .chin-stage.c3-wait .chin-throw,.chin-stage.c3-wait .chin-role+.muted{visibility:hidden}
+
+/* ==========================================================
+   グラフィック改善(v12)
+   方針:手描き風カジノはそのまま。各ゲームの「卓の上の小道具」(トランプ・カードの裏・チップ・
+   シリンダー・メーター)を本物らしく作り込み、まわりのUIは静かに保つ。
+   ========================================================== */
+:root{--paper:#FFFBF1;--paper-edge:#E9D9B4;--suit-red:#C3262B;--suit-black:#21130F;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* 生成りのカードに紙のざらつき */
+.card,#modal .sheet{background-image:var(--grain);background-size:160px}
+
+/* トップ:設定ボタンを2列に(縦書きに崩れていた) */
+.devrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.devrow>button{margin:0;min-height:48px;font-size:15px;white-space:nowrap}
+.devrow>button:last-child{grid-column:1/-1}
+
+/* ---------- トランプ(ハイ&ロー・神経衰弱・ito の数字) ---------- */
+.pc,.hlc,.mem-grid .mem-tile.face,.mem-grid .mem-tile.matched{container-type:inline-size}
+.pcf{position:relative;display:grid;place-items:center;align-content:center;width:100%;height:100%;color:var(--suit-black);font-style:normal;line-height:1}
+.pcf.red{color:var(--suit-red)}
+.pcf b{font:400 48cqw/1 var(--hand);letter-spacing:-.04em}
+.pcf em{font:400 22cqw/1 var(--text);font-style:normal;margin-top:2cqw}
+.pcf .pc-i{position:absolute;left:7cqw;top:6cqw;font:700 13cqw/1.05 var(--text);font-style:normal;text-align:center}
+.pcf .pc-i.br{left:auto;top:auto;right:7cqw;bottom:6cqw;transform:rotate(180deg)}
+.pcf.nosuit b{font-size:40cqw}
+.pc{position:relative;width:min(46vw,150px);aspect-ratio:5/7;margin:10px auto 12px;border-radius:12px;
+  background:var(--paper) var(--grain);background-size:160px;
+  box-shadow:inset 0 0 0 5px var(--paper),inset 0 0 0 6px var(--paper-edge),0 1px 0 #d8c39a,4px 4px 0 -1px var(--paper),4px 4px 0 0 var(--paper-edge),8px 8px 0 -1px var(--paper),8px 8px 0 0 var(--paper-edge),0 14px 24px rgba(0,0,0,.28)}
+.pc.num{width:min(52vw,170px)}
+.pc.num .pcf b{font-size:44cqw;color:var(--red-deep)}
+.hlnow .pc{margin-top:6px}
+.hlc{width:86px;height:120px;padding:0;border:0;border-radius:10px;background:var(--paper) var(--grain);background-size:160px;font:inherit;
+  box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--paper-edge),0 6px 12px rgba(0,0,0,.25)}
+.hlc.new{box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--paper-edge),0 0 0 3px var(--gold),0 10px 18px rgba(0,0,0,.3)}
+.hlc.old{opacity:.6;transform:scale(.86) rotate(-4deg)}
+
+/* ---------- カードの裏(神経衰弱・伏せたカード共通) ---------- */
+.mem-grid .mem-tile.back,[data-peek="on"] .peek:not(.open) .peek-cv{
+  background:
+    radial-gradient(circle at 50% 50%,var(--gold) 0 13%,var(--red-deep) 13.5% 17%,var(--gold) 17.5% 19%,transparent 19.5%),
+    repeating-linear-gradient(45deg,rgba(226,173,72,.33) 0 1.5px,transparent 1.5px 10px),
+    repeating-linear-gradient(-45deg,rgba(226,173,72,.33) 0 1.5px,transparent 1.5px 10px),
+    linear-gradient(160deg,#9C1F27,#5E0E14);
+  border:2px solid var(--gold);color:transparent;
+  box-shadow:inset 0 0 0 4px #6E1218,inset 0 0 0 5.5px var(--gold),0 3px 0 #4A0A0D,0 6px 10px rgba(0,0,0,.3)}
+[data-peek="on"] .peek:not(.open) .peek-cv{background-size:auto;inset:8px;border-radius:12px;
+  background:
+    repeating-linear-gradient(45deg,rgba(226,173,72,.3) 0 1.5px,transparent 1.5px 12px),
+    repeating-linear-gradient(-45deg,rgba(226,173,72,.3) 0 1.5px,transparent 1.5px 12px),
+    linear-gradient(160deg,#9C1F27,#5E0E14);color:var(--ivory)}
+.peek-cv b,.peek-cv span{background:rgba(60,8,12,.88);padding:4px 14px;border-radius:999px;border:1px solid var(--gold)}
+.peek-cv span{font-size:13px;padding:2px 12px}
+.mem-grid{gap:10px}
+.mem-grid .mem-tile{border-radius:10px;transition:transform .2s}
+.mem-grid .mem-tile.back:not(:disabled):active{transform:translateY(2px) scale(.97)}
+.mem-grid .mem-tile.face{background:var(--paper) var(--grain);background-size:160px;border:2px solid var(--gold);box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--paper-edge),0 0 0 3px rgba(226,173,72,.45),0 6px 12px rgba(0,0,0,.3);animation:flip .35s cubic-bezier(.3,1.4,.5,1) both}
+.mem-grid .mem-tile.matched{background:var(--paper);border:2px solid #4E9A6E;opacity:.55;filter:saturate(.6);box-shadow:none}
+.mem-grid .mem-tile.matched::after{content:'✓';position:absolute;right:4px;top:3px;font:900 14px/1 var(--text);color:#1F6B43}
+.mem-grid .mem-tile{position:relative}
+
+/* ---------- サンレンタン:選んだ順位はカジノチップ ---------- */
+.opt i.r1,.opt i.r2,.opt i.r3{width:38px;height:38px;border:0;color:#fff;font-size:19px;text-shadow:0 1px 1px rgba(0,0,0,.5);
+  background:radial-gradient(circle,var(--c) 0 52%,rgba(255,255,255,.85) 52% 56%,var(--c) 56% 64%,transparent 64%),repeating-conic-gradient(var(--c) 0 22deg,#fff 22deg 30deg);
+  box-shadow:0 0 0 2px var(--cd),0 2px 4px rgba(0,0,0,.35)}
+.opt i.r1{--c:#C9932B;--cd:#7A5316}
+.opt i.r2{--c:#8D97A3;--cd:#4F5863}
+.opt i.r3{--c:#A65E2E;--cd:#5E3014}
+.opt.sel{background:linear-gradient(90deg,#FCE3A6,#FFF1CF)}
+
+/* ---------- ロシアンルーレット:鋼のシリンダー ---------- */
+.cyl{width:156px;height:156px;border:0;
+  background:
+    radial-gradient(circle at 50% 50%,transparent 0 60%,rgba(0,0,0,.35) 61%,transparent 63%),
+    conic-gradient(from 20deg,#9AA0A6,#5B6067,#C9CED3,#4A4F55,#A7ADB3,#52575D,#C3C8CD,#5B6067,#9AA0A6);
+  box-shadow:0 0 0 3px #2B2E33,0 0 0 5px var(--gold),inset 0 0 18px rgba(0,0,0,.55),0 10px 22px rgba(0,0,0,.45)}
+.cyl i{width:34px;height:34px;margin:-17px;transform:rotate(var(--a)) translateY(-46px);
+  background:radial-gradient(circle at 50% 40%,#0B0C0E 0 55%,#1E2024 70%,#3A3E44 100%);box-shadow:inset 0 3px 6px rgba(0,0,0,.9),0 0 0 2px #6E747B,0 1px 0 2px rgba(255,255,255,.18)}
+.cyl i.fired{opacity:1;background:radial-gradient(circle,#1a1a1a 0 30%,#B98A2E 32% 52%,#6E4E14 54% 64%,#2A2C30 66%);box-shadow:inset 0 2px 4px rgba(0,0,0,.8),0 0 0 2px #6E747B}
+.cyl b{width:26px;height:26px;margin:-13px;background:radial-gradient(circle at 40% 35%,#F7D98A,var(--gold) 45%,var(--gold-deep));box-shadow:0 0 0 3px #3A3E44,0 2px 4px rgba(0,0,0,.6)}
+
+/* ---------- ウェーブレングス:真鍮枠のメーター ---------- */
+.track{border:0;border-radius:16px;
+  box-shadow:0 0 0 3px #3A1A12,0 0 0 6px var(--gold),0 0 0 7px var(--gold-deep),inset 0 3px 8px rgba(0,0,0,.45),0 10px 20px rgba(0,0,0,.35)}
+.track::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(43,10,14,.55) 0 2px,transparent 2px 10%) 0 0/100% 10px no-repeat,
+    repeating-linear-gradient(90deg,rgba(43,10,14,.35) 0 1px,transparent 1px 2%) 0 0/100% 6px no-repeat}
+.track::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 40%,rgba(0,0,0,.12))}
+.zone{background:rgba(255,250,235,.55);box-shadow:inset 1px 0 0 rgba(255,255,255,.7),inset -1px 0 0 rgba(255,255,255,.7)}
+.mk.t{width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 0 2px var(--cocoa),0 0 12px 3px rgba(255,255,255,.7)}
+#wm{width:6px;margin-left:-3px;background:var(--cocoa);box-shadow:none;z-index:2}
+#wm::after{top:auto;bottom:6px;margin-top:0;width:24px;height:24px;margin-left:-12px;background:radial-gradient(circle at 40% 35%,#F7D98A,var(--gold) 50%,var(--gold-deep));border:2px solid var(--cocoa)}
+#wm::before{content:'';position:absolute;left:50%;top:0;margin-left:-8px;border:8px solid transparent;border-top:10px solid var(--cocoa)}
+.meter{margin-bottom:36px}
+.mem-grid .mem-tile.back:disabled,.mem-grid .mem-tile.face:disabled{opacity:1;cursor:default}
+/* インサイダー:役職カード(めくった面に額縁) */
+.peek.flipin .peek-in{border:2px solid var(--gold);border-radius:10px;padding:16px 12px 12px;
+  box-shadow:inset 0 0 0 4px var(--cream),inset 0 0 0 5px rgba(156,106,28,.45);background:radial-gradient(120% 80% at 50% 0%,#FFF6DF,transparent 70%)}
+.peek.flipin .peek-in>.big:first-child{display:flex;align-items:center;justify-content:center;gap:12px;margin:2px 0 10px;color:var(--red-deep);font-size:34px}
+.peek.flipin .peek-in>.big:first-child::before,.peek.flipin .peek-in>.big:first-child::after{content:'';width:28px;height:2px;background:linear-gradient(90deg,transparent,var(--gold-deep))}
+.peek.flipin .peek-in>.big:first-child::after{transform:scaleX(-1)}
