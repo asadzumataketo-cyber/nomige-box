@@ -19,28 +19,29 @@
     const bg = getComputedStyle(document.documentElement).backgroundColor; note('色', bg, bg === 'rgb(43, 10, 14)');
     note('部品', { 共有: !!navigator.share, 振動: !!navigator.vibrate }, !!navigator.share && !!navigator.vibrate);
     // ロビーまで
-    if ($('[data-l=adult]')) { await shot('01_はじめの確認'); await tap('[data-l=adult][data-v="1"]'); }
-    const nm = await until(() => $('#nmIn')); nm.value = 'たけと'; await shot('02_ロビー');
-    note('プライバシーの入口', !!$('a[href="privacy.html"]'), !!$('a[href="privacy.html"]'));
+    const nm = await until(() => $('#nmIn')); note('年齢は聞かない', !$('[data-l=adult]'), !$('[data-l=adult]')); nm.value = 'たけと'; await shot('01_ロビー');
+    const seen = []; const see = () => seen.push($('#app').innerText);  // 出た画面の言葉をためて、最後にお酒の言葉が無いかを調べる
+    see(); note('プライバシーの入口', !!$('a[href="privacy.html"]'), !!$('a[href="privacy.html"]'));
     // 1台モードで全部のゲームを開く
     await tap('[data-l=solo]');
     for (const n of ['ゆうき', 'さくら', 'けん']) { const i = await until(() => $('input[data-f=lname]')); i.value = n; await tap('[data-a=addLocal][data-v="1"]'); }
-    await shot('03_ゲームを選ぶ');
+    see(); await shot('02_ゲームを選ぶ');
     const G = [...document.querySelectorAll('[data-a=game]')].map(b => b.dataset.v), opened = {};
     for (const g of G) {
-      await tap(`[data-a=game][data-v=${g}]`); await sleep(500); opened[g] = window.__nomige.H.g && window.__nomige.H.g.type === g && $('#app').innerText.length > 50;
+      await tap(`[data-a=game][data-v=${g}]`); await sleep(500); see(); opened[g] = window.__nomige.H.g && window.__nomige.H.g.type === g && $('#app').innerText.length > 50;
       if (g === 'chin') {
-        await until(() => window.__nomigeC3 && window.__nomigeC3(), 15000); await tap('[data-a=cRoll]'); await sleep(1200); await shot('04_チンチロ');
+        await until(() => window.__nomigeC3 && window.__nomigeC3(), 15000); await tap('[data-a=cRoll]'); await sleep(1200); await shot('04_サイコロ');
         const c3 = window.__nomigeC3(), d = window.__nomige.H.g.d[window.__nomige.pid];
         note('チンチロの3D', { 出目: d, 見えている目: c3 && c3.top }, !!c3 && JSON.stringify(c3.top) === JSON.stringify(d));
       }
-      if (g === 'kc') { await tap('[data-a=kcStart]'); const k = await until(() => $('.k3-on'), 15000); await sleep(1500); await shot('05_キングスカップ'); note('カードの3D', !!k, !!k); }
+      if (g === 'kc') { await tap('[data-a=kcStart]'); const k = await until(() => $('.k3-on'), 15000); await sleep(1500); see(); await shot('05_カード'); note('カードの3D', !!k, !!k); }
       await tap('[data-a=menu]'); if ($('[data-l=cyes]')) await tap('[data-l=cyes]');
     }
     note('全ゲームが開く', opened, G.length > 0 && G.every(g => opened[g]));
     // 結果の画面まで1本通す(ハイ&ロー:全員を「待たずに進める」)
     await tap('[data-a=game][data-v=hl]'); for (let i = 0; i < 60 && !$('[data-a=again]'); i++) { if ($('[data-a=force]')) $('[data-a=force]').click(); await sleep(150); }
-    const res = await until(() => $('[data-a=again]')); await sleep(1500); await shot('06_結果'); note('結果まで進む', !!res, !!res);
+    const res = await until(() => $('[data-a=again]')); await sleep(1500); see(); await shot('06_結果'); note('結果まで進む', !!res, !!res);
+    const bad = [...new Set(seen.join('\n').match(/[飲酒酔]|グイ|乾杯|ビール|ショット|20歳|のみゲー/g) || [])]; note('お酒の言葉が出ない', { 見た画面: seen.length, 残り: bad }, !bad.length);
     // 通信:同じ画面の中にホストとゲストを1人ずつ作り、本物の中継サーバーでやり取りする
     const id = 'selftest-' + crypto.randomUUID(), t0 = Date.now(), host = new Peer(id), relay = {}; let guest;
     host.on('connection', c => c.on('data', d => c.send({ echo: d })));

@@ -1,7 +1,7 @@
 {
   "name": "nomige-box-app",
   "private": true,
-  "description": "のみゲーBOX のiPhoneアプリ版(Capacitor)。中身のゲームは1つ上のWeb版をそのまま写して使う",
+  "description": "のみゲーBOX のiPhoneアプリ版(Capacitor)。中身は1つ上のWeb版を写し、store/ の表でお酒の言葉と絵を外して使う",
   "scripts": {
     "www": "node tools/build-www.mjs",
     "sync": "npm run www && cap sync ios",

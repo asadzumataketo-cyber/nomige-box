@@ -3,13 +3,32 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { build, fileList, relayHost, csp } from '../tools/build-www.mjs';
+import { STORE, N, BAN, check } from '../store/text.mjs';
+import { createHash } from 'node:crypto';
 const WEB = new URL('../../', import.meta.url), read = (f, b) => readFileSync(new URL(f, b), 'utf8');
 const OUT = new URL('../www/', import.meta.url);
 build();
 const html = read('index.html', OUT);
 
-test('ゲーム本体と3Dは、Web版と1文字も違わない', () => {
-  for (const f of ['app.js', 'data.js', 'kcdata.js', 'vendor/sbpeer.js', 'vendor/supabase.js', 'chin3d/chin3d.js', 'kc3d/kc3d.js']) assert.equal(read(f, OUT), read(f, WEB), f);
+const md5 = (f, b) => createHash('md5').update(readFileSync(new URL(f, b))).digest('hex');
+test('通信の部品は、Web版と1文字も違わない', () => { for (const f of ['vendor/sbpeer.js', 'vendor/supabase.js']) assert.equal(read(f, OUT), read(f, WEB), f); });
+test('お酒の言葉と、他社の商品の名前が、アプリのどこにも無い', () => {
+  for (const f of readdirSync(OUT, { recursive: true }).filter(f => /\.(js|css|html|txt|json)$/.test(f))) check(f, read(f, OUT));
+  for (const w of ['飲む', 'グイ', 'ビール', '乾杯', 'インサイダー', 'ito', '20歳未満']) assert.match(`x ${w} x`, BAN, '検査そのものが効いているか: ' + w);
+  for (const f of ['capacitor.config.json', 'ios/App/App/Info.plist']) { const s = read('../' + f, OUT); assert.ok(s.includes(N.app), f + ' の名前'); assert.doesNotMatch(s, /のみゲー/); }
+});
+test('お酒や他社の名前が入った絵は、Web版の物が1枚も残っていない', () => {
+  for (const f of ['img/logo.jpg', ...['san', 'ito', 'ins', 'wave', 'kc'].map(g => `img/games/${g}.png`), 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']) assert.notEqual(md5(f, OUT), md5(f, WEB), f);
+});
+test('お酒ありのWeb版とは別の部屋になり、Web版への道もない', () => {
+  const a = read('app.js', OUT); assert.ok(a.includes("const PFX='party-v1-'")); assert.ok(!a.includes('nomige-v3-')); assert.ok(!/github\.io/.test(a)); assert.ok(!/data-l="adult"|nm-adult/.test(a), '年齢の質問');
+});
+test('言い換えたあとも、お題は数が同じで重なりがない', () => {
+  const load = (f, b) => { const window = {}; new Function('window', read(f, b))(window); return window; }, flat = o => Array.isArray(o) ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(flat) : [];
+  for (const f of ['data.js', 'kcdata.js']) {
+    const [a, b] = [load(f, OUT), load(f, WEB)].map(w => flat(w)); assert.equal(a.length, b.length, f);
+    a.forEach((x, i) => { assert.equal(x.length, b[i].length); const u = l => new Set(l.map(y => JSON.stringify(y))).size; assert.equal(u(x), u(b[i]), '言い換えで同じお題ができた'); });
+  }
 });
 test('Web版のオフライン一覧にある物は、全部アプリに入る', () => { for (const f of fileList()) assert.ok(existsSync(new URL(f, OUT)), f); });
 test('index.html が読む物は、全部アプリの中にある', () => {
@@ -17,8 +36,8 @@ test('index.html が読む物は、全部アプリの中にある', () => {
 });
 test('文字はネットから取らない', () => {
   assert.ok(!/@import|googleapis|gstatic/.test(read('style.css', OUT)));
-  // 読み込みの1行だけが消えて、色や形の決まりは1文字も変わらない
-  assert.equal(read('style.css', OUT), read('style.css', WEB).split('\n').filter(l => !l.startsWith('@import')).join('\n'));
+  // 読み込みの1行と説明のコメントだけが消えて、色や形の決まりは1文字も変わらない
+  assert.equal(read('style.css', OUT), STORE['style.css'](read('style.css', WEB)).split('\n').filter(l => !l.startsWith('@import')).join('\n'));
   const css = read('fonts/fonts.css', OUT); for (const m of css.matchAll(/url\(\.\/([^)]+)\)/g)) assert.ok(existsSync(new URL('fonts/' + m[1], OUT)), m[1]);
   assert.ok(readdirSync(new URL('fonts/', OUT)).filter(f => f.endsWith('LICENSE.txt')).length === 2, '文字のライセンスを入れる');
 });

@@ -4,7 +4,7 @@
   var C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
   document.documentElement.classList.add('native');
-  // iPhoneのWeb画面には navigator.vibrate がないので、同じ呼び方で端末の振動を動かす(KING'S CUP の3D画面などが使う)
+  // iPhoneのWeb画面には navigator.vibrate がないので、同じ呼び方で端末の振動を動かす(3Dのカード画面などが使う)
   if (!navigator.vibrate) {
     var H = null;
     navigator.vibrate = function (p) {

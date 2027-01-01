@@ -1,9 +1,11 @@
 // Web版(1つ上のフォルダ)を写して、iPhoneアプリに入れる www/ を作る。
-// ・元のWeb版のファイルは書き換えない。アプリだけに要る違いは、全部このファイルと src/ に置く
+// ・元のWeb版のファイルは書き換えない。アプリだけに要る違いは、全部このファイルと src/ と store/ に置く
+// ・ストア版はお酒の言葉と絵を入れない(store/text.mjs の言い換えと store/img の絵)。最後に全部のファイルを調べ、残っていたら作らずに止まる
 // ・SELFTEST=1 の時だけ、シミュレータで自動で動かして確かめる部品(tools/selftest.js)を足す。ストアに出す版には入らない
-import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { STORE, N, check } from '../store/text.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), MOB = join(HERE, '..'), WEB = join(MOB, '..'), OUT = join(MOB, 'www');
 const FONTS = [['yusei-magic', [400]], ['zen-kaku-gothic-new', [500, 700, 900]]];
@@ -37,10 +39,12 @@ const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); cpSync
 export const build = ({ selftest = false } = {}) => {
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
   for (const f of fileList()) { if (!existsSync(join(WEB, f))) throw new Error('ファイルがない: ' + f); copy(join(WEB, f), join(OUT, f)); }
-  const host = relayHost(), rd = f => readFileSync(join(WEB, f), 'utf8');
+  const host = relayHost(), rd = f => (STORE[f] || (x => x))(readFileSync(join(WEB, f), 'utf8'));
+  for (const f of Object.keys(STORE)) writeFileSync(join(OUT, f), rd(f));
+  for (const f of readdirSync(join(MOB, 'store/img'), { recursive: true }).filter(f => /\.(png|jpg)$/.test(f))) copy(join(MOB, 'store/img', f), join(OUT, /^(icon-|apple)/.test(f) ? 'icons' : 'img', f));
   writeFileSync(join(OUT, 'index.html'), buildHtml(rd('index.html'), { host, selftest }));
   writeFileSync(join(OUT, 'style.css'), buildCss(rd('style.css')));
-  writeFileSync(join(OUT, 'privacy.html'), must(rd('privacy.html'), '<main class="wrap">', '<main class="wrap">\n<p><a href="index.html">← アプリにもどる</a></p>', 'privacy の main'));
+  writeFileSync(join(OUT, 'privacy.html'), readFileSync(join(MOB, 'store/privacy.html'), 'utf8').replaceAll('{{APP}}', N.app));
   let fonts = '';
   for (const [name, weights] of FONTS) {
     const dir = join(MOB, 'node_modules/@fontsource', name);
@@ -54,6 +58,7 @@ export const build = ({ selftest = false } = {}) => {
   copy(join(MOB, 'node_modules/@capacitor/core/dist/capacitor.js'), join(OUT, 'capacitor.js'));
   copy(join(MOB, 'src/native.js'), join(OUT, 'native.js'));
   if (selftest) copy(join(HERE, 'selftest.js'), join(OUT, 'selftest.js'));
+  for (const f of readdirSync(OUT, { recursive: true }).filter(f => /\.(js|css|html|txt)$/.test(f) && f !== 'selftest.js')) check(f, readFileSync(join(OUT, f), 'utf8'));
   return OUT;
 };
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log('作成:', build({ selftest: process.env.SELFTEST === '1' }), process.env.SELFTEST === '1' ? '(自動確認つき)' : '');
