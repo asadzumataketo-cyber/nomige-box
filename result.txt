@@ -1,0 +1,20 @@
+⚡️  [log] - SELFTEST-STEP アプリの中 OK {"url":"capacitor://localhost","platform":"ios"}
+⚡️  [log] - SELFTEST-STEP 安全な場所の扱い OK {"isSecureContext":true,"subtle":true}
+⚡️  [log] - SELFTEST-STEP 3D OK {"webgl2":true}
+⚡️  [log] - SELFTEST-STEP 文字 OK [true,true]
+⚡️  [log] - SELFTEST-STEP 色 OK "rgb(43, 10, 14)"
+⚡️  [log] - SELFTEST-STEP 部品 OK {"共有":true,"振動":true}
+⚡️  [log] - SELFTEST-STEP 年齢は聞かない OK true
+⚡️  [log] - SELFTEST-STEP プライバシーの入口 OK true
+⚡️  [log] - SELFTEST-STEP チンチロの3D OK {"出目":[5,5,3],"見えている目":[5,5,3]}
+⚡️  [log] - SELFTEST-STEP カードの3D OK true
+⚡️  [log] - SELFTEST-STEP 全ゲームが開く OK {"san":true,"ito":true,"ins":true,"wave":true,"hl":true,"chin":true,"mem":true,"kc":true,"rr":true}
+⚡️  [log] - SELFTEST-STEP 結果まで進む OK true
+⚡️  [log] - SELFTEST-STEP お酒の言葉が出ない OK {"見た画面":13,"残り":[]}
+⚡️  [log] - SELFTEST-STEP 支払いの部品 OK {"商品":0,"持ち物":0}
+⚡️  [log] - SELFTEST-STEP 値段が読めない時は買えない OK true
+⚡️  [log] - SELFTEST-STEP 自分たちのお題を保存 OK "{\"san\":[],\"ito\":[[\"部活あるある\",\"ふつう\",\"ありすぎる\"]],\"ins\":[],\"wave\":[]}"
+⚡️  [log] - SELFTEST-STEP 通信 OK {"部屋ができるまでms":7507,"返事":"こんにちは","入って返事までms":451}
+⚡️  [log] - SELFTEST-STEP 画面のエラー OK []
+⚡️  [log] - SELFTEST-RESULT {"ok":true,"checks":{"アプリの中":{"url":"capacitor://localhost","platform":"ios"},"安全な場所の扱い":{"isSecureContext":true,"subtle":true},"3D":{"webgl2":true},"文字":[true,true],"色":"rgb(43, 10, 14)","部品":{"共有":true,"振動":true},"年齢は聞かない":true,"プライバシーの入口":true,"チンチロの3D":{"出目":[5,5,3],"見えている目":[5,5,3]},"カードの3D":true,"全ゲームが開く":{"san":true,"ito":true,"ins":true,"wave":true,"hl":true,"chin":true,"mem":true,"kc":true,"rr":true},"結果まで進む":true,"お酒の言葉が出ない":{"見た画面":13,"残り":[]},"支払いの部品":{"商品":0,"持ち物":0},"値段が読めない時は買えない":true,"自分たちのお題を保存":"{\"san\":[],\"ito\":[[\"部活あるある\",\"ふつう\",\"ありすぎる\"]],\"ins\":[],\"wave\":[]}","通信":{"部屋ができるまでms":7507,"返事":"こんにちは","入って返事までms":451},"画面のエラー":[]}}
+⚡️  [log] - SELFTEST-END PASS
