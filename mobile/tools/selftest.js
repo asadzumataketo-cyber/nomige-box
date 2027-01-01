@@ -42,6 +42,15 @@
     await tap('[data-a=game][data-v=hl]'); for (let i = 0; i < 60 && !$('[data-a=again]'); i++) { if ($('[data-a=force]')) $('[data-a=force]').click(); await sleep(150); }
     const res = await until(() => $('[data-a=again]')); await sleep(1500); see(); await shot('06_結果'); note('結果まで進む', !!res, !!res);
     const bad = [...new Set(seen.join('\n').match(/[飲酒酔]|グイ|乾杯|ビール|ショット|20歳|のみゲー/g) || [])]; note('お酒の言葉が出ない', { 見た画面: seen.length, 残り: bad }, !bad.length);
+    // お題パック:本物の支払いの部品が返事をするか(ここでは商品が未登録なので、数は0でよい)
+    const PS = C.registerPlugin('PackStore'), pr = await PS.products({ ids: ['pack.koi'] }).then(r => r.products.length, e => 'err ' + e.message), ow = await PS.owned().then(r => r.products.length, e => 'err ' + e.message);
+    note('支払いの部品', { 商品: pr, 持ち物: ow }, typeof pr === 'number' && ow === 0);
+    await tap('[data-a=menu]'); await tap('[data-l=tp]'); await sleep(1500); note('値段が読めない時は買えない', $('[data-l=tpBuy]').disabled, $('[data-l=tpBuy]').disabled); await tap('[data-l=mclose]');
+    window.YG_TEST_STORE = { products: async o => ({ products: o.ids.map(id => ({ id, price: id === 'pack.all3' ? '¥700' : '¥300' })) }) };  // ここからは画面の見本用の、にせのお店
+    await tap('[data-l=tp]'); await sleep(800); seen.length = 0; seen.push($('#modal').innerText); await shot('07_お題パック');
+    await tap('[data-l=tpPack]'); await sleep(500); seen.push($('#modal').innerText); await shot('08_パックの中身'); await tap('[data-l=tp]');
+    await tap('[data-l=tpMine]'); await tap('[data-l=tpTab][data-v=ito]'); [['部活あるある'], ['ふつう'], ['ありすぎる']].forEach((v, i) => { document.querySelectorAll('[data-tp]')[i].value = v[0]; }); await shot('09_自分たちのお題');
+    await tap('[data-l=tpAdd]'); note('自分たちのお題を保存', localStorage.getItem('yg-mine'), /部活あるある/.test(localStorage.getItem('yg-mine') || '')); await tap('[data-l=tp]'); await tap('[data-l=mclose]');
     // 通信:同じ画面の中にホストとゲストを1人ずつ作り、本物の中継サーバーでやり取りする
     const id = 'selftest-' + crypto.randomUUID(), t0 = Date.now(), host = new Peer(id), relay = {}; let guest;
     host.on('connection', c => c.on('data', d => c.send({ echo: d })));

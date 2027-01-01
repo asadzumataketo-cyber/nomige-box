@@ -14,7 +14,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +35,14 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/build.log | grep -E "error:|warning: .*App/App|BUILD" || { tail -60 /tmp/build.log; exit 1; }
       - name: シミュレータで動かして、画面を撮る
         run: bash mobile/tools/simulator.sh mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app out
+      # Appleの試験用のお店(AppTests/Packs.storekit)で、買う・承認待ち・返金を動かす。お金は動かない
+      - name: 支払いの部分を、試験用のお店で確かめる
+        if: always()
+        working-directory: mobile/ios/App
+        run: |
+          DEV=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print([x["udid"] for d in json.load(sys.stdin)["devices"].values() for x in d][0])')
+          set -o pipefail
+          xcodebuild test -project App.xcodeproj -scheme App -configuration Debug -destination "id=$DEV" -derivedDataPath build 2>&1 | tee /tmp/test.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)" || { tail -60 /tmp/test.log; exit 1; }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: iphone-screens, path: out, retention-days: 14 }

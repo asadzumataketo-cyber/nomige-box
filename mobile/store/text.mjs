@@ -48,6 +48,17 @@ const APP = [
   [/<p class="muted">グイ=部屋の設定の量.*?<\/p>/, '<p class="muted">パスもOK</p>', 1], ['飲酒は自由。どのミッションもパスOK。危険なこと・一気飲みはなし', 'どのミッションもパスOK。危ないことはなし', 1],
   ['<p class="muted">20歳未満・未確認なのでソフトドリンクでOK</p>', '', 1], ["'飲んだ！':'やった！'", "'OK':'やった！'", 1],
   ["'ハイボール'];", "'クリームソーダ'];", 1],
+  // ---- お題パックと、自分たちのお題(本体は src/topics.js)。ゲームのほうには入口だけを足す
+  ['pickTopic(SAN)', "window.YG.pick('san',SAN)", 1], ['pickTopic(ITO)', "window.YG.pick('ito',ITO)", 1], ['pickTopic(WORDS)', "window.YG.pick('ins',WORDS)", 1], ['pickTopic(WAVE)', "window.YG.pick('wave',WAVE)", 1],
+  ['const startHost=(c,resume,offline)=>{', `Object.assign(L,window.YG.init({esc,ls,toast,plug,games:GAMES,openSheet(h){openSheet(h)},get H(){return H},get mode(){return mode},bc(){bc()},send(m){if(conn&&conn.open)conn.send(m)}}));
+const startHost=(c,resume,offline)=>{`, 1],
+  // 参加する人は、持っているパックの名前をホストに知らせる。部屋の1人が持っていれば、みんなで遊べる
+  ["name:me.name,adult:me.adult===true});setTimeout", "name:me.name,adult:me.adult===true,packs:window.YG.own()});setTimeout", 1],
+  ["if(!known)pl(id).tok=tok;", "if(!known)pl(id).tok=tok;pl(id).packs=window.YG.clean(d.packs);", 1],
+  [" else if(d.t==='act'&&cn.pid&&", " else if(d.t==='packs'&&cn.pid&&conns.get(cn.pid)===cn&&pl(cn.pid)){pl(cn.pid).packs=window.YG.clean(d.packs);bc()}\n else if(d.t==='act'&&cn.pid&&", 1],
+  ['<p>${SCOPES.find(s=>s[0]===H.scope)[1]}がアウト</p></div>${scores(pid)}`;', '<p>${SCOPES.find(s=>s[0]===H.scope)[1]}がアウト</p></div>${scores(pid)}${window.YG.card(false)}`;', 1],
+  ['\n ${rules}${scores(pid)}${local}', '\n ${window.YG.card(true)}${rules}${scores(pid)}${local}', 1],
+  ['<button class="g" data-l="solo">1台で遊ぶ</button></div>', '<button class="g" data-l="solo">1台で遊ぶ</button></div>\n<button class="g" data-l="tp">お題パック・自分たちのお題</button>', 1],
 ];
 const DATA = [
   ["{q:'飲み会で一番うれしい瞬間は？',o:['乾杯の一杯目','料理が全部うまい','気になる人が隣','先輩のおごり','二次会が決まる','終電を気にしなくていい','締めのラーメン']}", "{q:'みんなで集まって一番うれしい瞬間は？',o:['全員がそろう','料理が全部うまい','気になる人が隣','先輩のおごり','次の予定が決まる','時間を気にしなくていい','帰りのラーメン']}", 1],

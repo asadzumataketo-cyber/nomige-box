@@ -1,0 +1,13 @@
+{
+  "identifier" : "9A3C51F0",
+  "nonRenewingSubscriptions" : [ ],
+  "products" : [
+    { "displayPrice" : "300", "familyShareable" : false, "internalID" : "9A3C51F1", "localizations" : [ { "description" : "恋の話のお題", "displayName" : "恋バナパック", "locale" : "ja" } ], "productID" : "pack.koi", "referenceName" : "koi", "type" : "NonConsumable" },
+    { "displayPrice" : "300", "familyShareable" : false, "internalID" : "9A3C51F2", "localizations" : [ { "description" : "学校と部活のお題", "displayName" : "青春パック", "locale" : "ja" } ], "productID" : "pack.ao", "referenceName" : "ao", "type" : "NonConsumable" },
+    { "displayPrice" : "300", "familyShareable" : false, "internalID" : "9A3C51F3", "localizations" : [ { "description" : "ありえない話のお題", "displayName" : "もしもパック", "locale" : "ja" } ], "productID" : "pack.moshimo", "referenceName" : "moshimo", "type" : "NonConsumable" },
+    { "displayPrice" : "700", "familyShareable" : false, "internalID" : "9A3C51F4", "localizations" : [ { "description" : "3つのお題パック", "displayName" : "3つまとめて", "locale" : "ja" } ], "productID" : "pack.all3", "referenceName" : "all3", "type" : "NonConsumable" }
+  ],
+  "settings" : { "_locale" : "ja_JP", "_storefront" : "JPN", "_storeKitErrors" : [ ] },
+  "subscriptionGroups" : [ ],
+  "version" : { "major" : 2, "minor" : 0 }
+}

@@ -47,3 +47,21 @@ test('つながる先は中継サーバーだけ。画面の中から外の命�
 });
 test('自動確認の部品は、普通に作った時は入らない', () => { assert.ok(!html.includes('selftest')); assert.ok(!existsSync(new URL('selftest.js', OUT))); });
 test('直す前の目印が変わったら、黙って進まず止まる', async () => { const { buildHtml } = await import('../tools/build-www.mjs'); assert.throws(() => buildHtml('<html></html>', { host: 'x' }), /見つからない/); });
+
+// ---- お題パック
+const win = () => { const window = {}; for (const f of ['data.js', 'packs.js']) new Function('window', read(f, OUT))(window); return window; };
+test('お題パック:数と形がそろい、今のお題とも、ほかのパックとも重ならない', () => {
+  const w = win(), D = w.NOMIGE_DATA, seen = { san: new Set(D.SAN.map(x => x.q)), ito: new Set(D.ITO.map(x => x.t)), words: new Set(D.WORDS), wave: new Set(D.WAVE.map(x => x.join())) };
+  const key = { san: x => x[0], ito: x => x[0], words: x => x, wave: x => x.join() }, len = { san: 8, ito: 3, wave: 2 };
+  assert.equal(w.YG_PACKS.length, 3); assert.equal(new Set(w.YG_PACKS.flatMap(p => [p.id, p.product])).size, 6);
+  for (const p of w.YG_PACKS) for (const [k, n] of [['san', 15], ['ito', 15], ['words', 30], ['wave', 15]]) {
+    assert.equal(p[k].length, n, p.name + k);
+    for (const x of p[k]) { assert.ok(!seen[k].has(key[k](x)), '重なり: ' + key[k](x)); seen[k].add(key[k](x)); if (len[k]) { assert.equal(x.length, len[k], x[0]); assert.equal(new Set(x).size, x.length, x[0]); } }
+  }
+});
+test('商品の番号は、画面と、Apple用の試験のお店とで同じ。値段は画面の側に書かない', () => {
+  const w = win(), ids = [...w.YG_PACKS.map(p => p.product), w.YG_SHOP.bundle.product].sort();
+  assert.deepEqual(JSON.parse(read('../ios/App/AppTests/Packs.storekit', OUT)).products.map(p => p.productID).sort(), ids);
+  assert.ok(!/[0-9]円|[¥￥][0-9]/.test(read('topics.js', OUT) + JSON.stringify(w.YG_SHOP)));
+});
+test('Web版には、お題パックの入口が無い', () => { for (const f of ['app.js', 'index.html']) assert.ok(!/YG\b|topics\.js/.test(read(f, WEB)), f); });

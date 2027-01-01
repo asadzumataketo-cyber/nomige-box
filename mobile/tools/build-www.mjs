@@ -29,6 +29,9 @@ export const buildHtml = (html, { host, selftest = false } = {}) => {
   h = must(h, '<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="fonts/fonts.css">\n<link rel="stylesheet" href="style.css">', 'style.css');
   // Capacitorの部品と、アプリだけの調整は、ゲーム本体より先に読む
   h = must(h, '<script src="vendor/supabase.js"></script>', '<script src="capacitor.js"></script><script src="native.js"></script>\n<script src="vendor/supabase.js"></script>', 'supabase.js');
+  // お題パックと自分たちのお題。お題のデータのあと、ゲーム本体の前に読む
+  h = must(h, '<script src="app.js"></script>', '<script src="packs.js"></script><script src="topics.js"></script>\n<script src="app.js"></script>', 'app.js');
+  h = must(h, '<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="topics.css">', 'style.css');
   if (selftest) h = must(h, '<script src="app.js"></script>', '<script src="app.js"></script>\n<script src="selftest.js"></script>', 'app.js');
   return h;
 };
@@ -56,7 +59,8 @@ export const build = ({ selftest = false } = {}) => {
   }
   writeFileSync(join(OUT, 'fonts/fonts.css'), fonts);
   copy(join(MOB, 'node_modules/@capacitor/core/dist/capacitor.js'), join(OUT, 'capacitor.js'));
-  copy(join(MOB, 'src/native.js'), join(OUT, 'native.js'));
+  for (const f of ['native.js', 'topics.js', 'topics.css']) copy(join(MOB, 'src', f), join(OUT, f));
+  copy(join(MOB, 'store/packs.js'), join(OUT, 'packs.js'));
   if (selftest) copy(join(HERE, 'selftest.js'), join(OUT, 'selftest.js'));
   for (const f of readdirSync(OUT, { recursive: true }).filter(f => /\.(js|css|html|txt)$/.test(f) && f !== 'selftest.js')) check(f, readFileSync(join(OUT, f), 'utf8'));
   return OUT;
