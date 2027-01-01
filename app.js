@@ -188,7 +188,7 @@ ${msg?`<p class="pen">${esc(msg)}</p>`:''}
 <div class="card"><label for="pwIn"><b>合言葉で遊ぶ</b></label><p class="muted">同じ合言葉を入れた人どうしが、同じ部屋に入れます。最初に入った人がホスト(進行役)</p><input type="text" id="pwIn" maxlength="20" placeholder="例:からあげパンダ42" value="${esc(urlCode)}" aria-label="合言葉" autocomplete="off" enterkeyhint="go"><div class="row"><button data-l="enter" style="flex:2">入る</button><button class="g" data-l="randpw" style="flex:1">おまかせ</button></div><p class="muted">知らない人と被らないよう、少し変わった合言葉がおすすめ</p></div>
 <div class="card"><b>1台で遊ぶ</b><p class="muted">通信なし。このスマホを回して遊びます</p><button class="g" data-l="solo">1台で遊ぶ</button></div>
 <div class="row devrow"><button class="g" data-l="howto">遊び方</button><button class="g" data-l="snd">音 ${dev.snd?'オン':'オフ'}</button><button class="g" data-l="vib">振動 ${dev.vib?'オン':'オフ'}</button><button class="g" data-l="motion">演出 ${MOTION[dev.motion]}</button><button class="g" data-l="peek">自分のカード ${dev.peek?'伏せる':'いつも表'}</button></div>
-<p class="note">年齢の設定は<button class="g mini" data-l="regate">変更</button></p>`)};
+<p class="note">年齢の設定は<button class="g mini" data-l="regate">変更</button></p>${native()?'<p class="note"><a href="privacy.html">プライバシーポリシー</a></p>':''}`)};
 const howto=()=>show(`<h1>遊び方</h1><p>全員が同じ合言葉を入れて「入る」を押すと、同じ部屋に集まれます。最初に入った人がホスト(進行役)。QRコードや招待URLからでも入れます。スマホが1台しかない時は「1台で遊ぶ」で、画面の指示に従ってスマホを渡してください。</p>
 ${GAMES.map(g=>`<div class="card"><h2>${g.name}</h2><p class="muted">${g.min}人から</p><ol>${g.rules.map(r=>`<li>${r}</li>`).join('')}</ol></div>`).join('')}
 <div class="card"><h2>勝ち負けと飲む人</h2><ol><li>どのゲームも「勝った人」「負けた人」「一番負けた人」が決まる</li><li>飲む人の範囲はホストが選ぶ:負けた人/一番負けた人だけ/勝った人以外/勝った人が指名/全員</li><li>選ばれた人が飲む(1口か2口)。20歳未満・年齢未確認の人は飲まずにセーフ</li><li>勝ち・負け・飲んだ回数は「成績」で見られる</li></ol></div>

@@ -1,0 +1,40 @@
+# iPhoneアプリを、GitHubのMacで組み立ててシミュレータで動かし、画面を撮る。
+# 署名なし・App Storeへは何も送らない。アプリ用の枝に入れた時か、手で動かした時だけ
+name: iPhoneアプリの確認
+on:
+  push:
+    branches: ['claude/app-**']
+    paths: ['**', '!docs/**', '!**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: 部品を入れて、試験を流す
+        working-directory: mobile
+        run: npm ci && npm test
+      - name: 自動確認つきの中身を作る
+        working-directory: mobile
+        env: { SELFTEST: '1', CAPACITOR_TELEMETRY_DISABLED: '1' }
+        run: npm run sync
+      - name: 組み立てる(署名なし)
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/build.log | grep -E "error:|warning: .*App/App|BUILD" || { tail -60 /tmp/build.log; exit 1; }
+      - name: シミュレータで動かして、画面を撮る
+        run: bash mobile/tools/simulator.sh mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone-screens, path: out, retention-days: 14 }

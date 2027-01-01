@@ -1,0 +1,23 @@
+{
+  "name": "nomige-box-app",
+  "private": true,
+  "description": "のみゲーBOX のiPhoneアプリ版(Capacitor)。中身のゲームは1つ上のWeb版をそのまま写して使う",
+  "scripts": {
+    "www": "node tools/build-www.mjs",
+    "sync": "npm run www && cap sync ios",
+    "test": "node --test tests/build.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "9.0.0",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/share": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "@fontsource/yusei-magic": "6.0.1",
+    "@fontsource/zen-kaku-gothic-new": "6.0.1"
+  }
+}
