@@ -6,7 +6,7 @@
   const until = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = f(); if (v) return v; } catch (e) {} await sleep(80); } return null; };
   const $ = s => document.querySelector(s), tap = async (s, ms) => { const b = await until(() => { const e = $(s); return e && !e.disabled ? e : null; }, ms); if (!b) throw new Error('ボタンがない ' + s); b.click(); await sleep(250); };
   // 外側の撮影役が「SELFTEST-SHOT 名前」を見て画面を撮る
-  const shot = async n => { console.log('SELFTEST-SHOT ' + n); await sleep(3500); };
+  const shot = async n => { console.log('SELFTEST-SHOT ' + n); await sleep(15000); };  // GitHubのMacは撮影に10秒ほどかかる事がある
   const errs = []; addEventListener('error', e => errs.push(String(e.message))); addEventListener('unhandledrejection', e => errs.push('promise: ' + String(e.reason)));
   document.addEventListener('securitypolicyviolation', e => errs.push('CSP: ' + e.violatedDirective + ' ' + e.blockedURI));
   try {

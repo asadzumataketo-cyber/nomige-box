@@ -21,7 +21,7 @@ LOG="$OUT/log.txt"; : > "$LOG"
 xcrun simctl launch --console-pty --terminate-running-process "$DEV" "$ID" > "$LOG" 2>&1 &
 PID=$!
 done_=""; n=0
-for _ in $(seq 1 500); do
+for _ in $(seq 1 700); do
   s=$(grep -a -o 'SELFTEST-SHOT [^"[:space:]]*' "$LOG" | sed -n "$((n+1))p" | cut -d' ' -f2)
   if [ -n "$s" ]; then xcrun simctl io "$DEV" screenshot "$OUT/$s.png" > /dev/null 2>&1; n=$((n+1)); continue; fi
   if grep -a -q 'SELFTEST-END' "$LOG"; then done_=1; break; fi
