@@ -19,7 +19,7 @@
     const bg = getComputedStyle(document.documentElement).backgroundColor; note('色', bg, bg === 'rgb(43, 10, 14)');
     note('部品', { 共有: !!navigator.share, 振動: !!navigator.vibrate }, !!navigator.share && !!navigator.vibrate);
     // ロビーまで
-    const nm = await until(() => $('#nmIn')); note('年齢は聞かない', !$('[data-l=adult]'), !$('[data-l=adult]')); nm.value = 'たけと'; await shot('01_ロビー');
+    const nm = await until(() => $('#nmIn')); note('年齢は聞かない', !$('[data-l=adult]'), !$('[data-l=adult]')); nm.value = 'たけと'; await shot('00_ならし'); await shot('01_ロビー');  // 1枚目の撮影は特に遅いので、捨てる1枚を先に撮る
     const seen = []; const see = () => seen.push($('#app').innerText);  // 出た画面の言葉をためて、最後にお酒の言葉が無いかを調べる
     see(); note('プライバシーの入口', !!$('a[href="privacy.html"]'), !!$('a[href="privacy.html"]'));
     // 1台モードで全部のゲームを開く

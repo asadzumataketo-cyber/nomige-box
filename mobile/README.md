@@ -14,6 +14,6 @@
 
 ## 仮のまま(App Storeに出す前に決める)
 - アプリの番号 `com.example.nomigebox`(`capacitor.config.json` と Xcode のプロジェクト)。一度出すと変えられない
-- アプリ名とゲーム名(`store/names.json` は仮。商標の確認もまだ)
+- ゲーム名(`store/names.json`。アプリ名は「ヨルゲーBOX」に決定。商標の確認は終わっていない)
 - アイコンとロゴ、ゲームの絵の名前の帯(`tools/make-art.py` で作った仮の絵)
 - 暗号の届け出の答え(`ITSAppUsesNonExemptEncryption`)は、持ち主が答える物なので入れていない

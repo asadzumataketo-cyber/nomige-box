@@ -1,6 +1,6 @@
 {
   "appId": "com.example.nomigebox",
-  "appName": "みんゲーBOX",
+  "appName": "ヨルゲーBOX",
   "webDir": "www",
   "backgroundColor": "#2B0A0E",
   "ios": { "contentInset": "never", "backgroundColor": "#2B0A0E", "scrollEnabled": true },
