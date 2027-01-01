@@ -7,7 +7,7 @@ on:
     paths: ['**', '!docs/**', '!**.md']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write   # 撮った画面を、画面専用の枝 claude/iphone-shots に置くためだけに使う
 concurrency:
   group: iphone-${{ github.ref }}
   cancel-in-progress: true
@@ -38,3 +38,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: iphone-screens, path: out, retention-days: 14 }
+      - name: 画面を専用の枝に置く(毎回、最新の1組だけ)
+        if: always() && startsWith(github.ref_name, 'claude/app-')
+        run: |
+          mkdir shots && cd out && for f in *.png; do sips -s format jpeg -s formatOptions 80 "$f" --out "../shots/${f%.png}.jpg" > /dev/null; done; cd ..
+          grep -a -E 'SELFTEST-(STEP|RESULT|END)' out/log.txt > shots/result.txt || true
+          echo "${{ github.sha }} ${{ github.ref_name }}" > shots/source.txt
+          cd shots && git init -q -b shots && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'iPhoneのシミュレータで撮った画面(自動)'
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' '${{ github.token }}' | base64)" push -q -f https://github.com/${{ github.repository }}.git shots:claude/iphone-shots
