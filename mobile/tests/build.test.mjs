@@ -17,6 +17,8 @@ test('index.html が読む物は、全部アプリの中にある', () => {
 });
 test('文字はネットから取らない', () => {
   assert.ok(!/@import|googleapis|gstatic/.test(read('style.css', OUT)));
+  // 読み込みの1行だけが消えて、色や形の決まりは1文字も変わらない
+  assert.equal(read('style.css', OUT), read('style.css', WEB).split('\n').filter(l => !l.startsWith('@import')).join('\n'));
   const css = read('fonts/fonts.css', OUT); for (const m of css.matchAll(/url\(\.\/([^)]+)\)/g)) assert.ok(existsSync(new URL('fonts/' + m[1], OUT)), m[1]);
   assert.ok(readdirSync(new URL('fonts/', OUT)).filter(f => f.endsWith('LICENSE.txt')).length === 2, '文字のライセンスを入れる');
 });

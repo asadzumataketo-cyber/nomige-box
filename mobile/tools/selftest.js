@@ -16,6 +16,7 @@
     const gl = document.createElement('canvas').getContext('webgl2'); note('3D', { webgl2: !!gl }, !!gl);
     await document.fonts.ready; await Promise.all([document.fonts.load('400 20px "Yusei Magic"', 'のみ'), document.fonts.load('700 20px "Zen Kaku Gothic New"', 'のみ')]);
     const f = ['400 20px "Yusei Magic"', '700 20px "Zen Kaku Gothic New"'].map(x => document.fonts.check(x, 'のみ')); note('文字', f, f.every(Boolean));
+    const bg = getComputedStyle(document.documentElement).backgroundColor; note('色', bg, bg === 'rgb(43, 10, 14)');
     note('部品', { 共有: !!navigator.share, 振動: !!navigator.vibrate }, !!navigator.share && !!navigator.vibrate);
     // ロビーまで
     if ($('[data-l=adult]')) { await shot('01_はじめの確認'); await tap('[data-l=adult][data-v="1"]'); }

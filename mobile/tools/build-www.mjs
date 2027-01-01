@@ -31,7 +31,7 @@ export const buildHtml = (html, { host, selftest = false } = {}) => {
   return h;
 };
 // 文字はネットから取らず、アプリに入れた物を使う(電波がなくても同じ見た目になる)
-export const buildCss = css => must(css, css.match(/@import url\("https:\/\/fonts\.googleapis\.com[^;]*;\n?/)?.[0] ?? '\0', '', 'Googleの文字の読み込み');
+export const buildCss = css => must(css, css.match(/@import url\("https:\/\/fonts\.googleapis\.com[^"]*"\);\n?/)?.[0] ?? '\0', '', 'Googleの文字の読み込み');
 
 const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); cpSync(from, to); };
 export const build = ({ selftest = false } = {}) => {
